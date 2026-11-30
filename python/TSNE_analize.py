@@ -29,7 +29,7 @@ def projekcija(X, seed, dimensija, perplexity):
     modelis = TSNE(
         n_components=dimensija,
         perplexity=perplexity,
-        init="pca",
+        init="random",
         learning_rate="auto",
         max_iter=1000,
         method=method,
