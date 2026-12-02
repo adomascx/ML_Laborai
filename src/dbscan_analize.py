@@ -13,7 +13,7 @@ import umap
 from itertools import combinations  # visos imčių poros stabilumo palyginimui
 from datetime import date
 
-os.makedirs("python/results/dbscan/figs/", exist_ok=True)  # vieta rezultatams ir paveikslėliams
+os.makedirs("results/dbscan/figs/", exist_ok=True)  # vieta rezultatams ir paveikslėliams
 
 # tiriamos min_samples reikšmės: taisyklė ~2 * požymių skaičius (8 požymiai -> 16), plius mažesnės palyginimui
 MIN_SAMPLES = [4, 8, 16]
@@ -21,7 +21,7 @@ MIN_SAMPLES = [4, 8, 16]
 # 1 ŽINGSNIS: duomenų nuskaitymas ir paruošimas
 
 # nuskaitome išvalytus duomenis (tie patys, kaip 2 laboratoriniame)
-df = pd.read_csv("python/results/A21_cleaned.csv")
+df = pd.read_csv("results/A21_cleaned.csv")
 
 # klasė NEnaudojama klasterizavimui, ją pasidedame atskirai - vėliau palyginsime klasterius su tikromis klasėmis
 klases = df["class"].to_numpy()
@@ -88,10 +88,10 @@ def EksperimentasA1(X):
 
     fig.suptitle("Kelio metodas: eps parinkimas (originali erdvė)")
     fig.tight_layout()
-    fig.savefig("python/results/dbscan/figs/A1_kelio_metodas.png", dpi=150)
+    fig.savefig("results/dbscan/figs/A1_kelio_metodas.png", dpi=150)
     plt.close(fig)
 
-    pd.DataFrame(rezultatai).to_csv("python/results/dbscan/A1_eps.csv", index=False)
+    pd.DataFrame(rezultatai).to_csv("results/dbscan/A1_eps.csv", index=False)
     return rezultatai
 
 
@@ -114,12 +114,12 @@ def EksperimentasA2(X, klases, parametrai):
         # kryžminė lentelė: eilutės - DBSCAN klasteriai, stulpeliai - tikros klasės
         lentele = pd.crosstab(zymes, klases, rownames=["klasteris"], colnames=["klasė"])
         print(lentele)
-        lentele.to_csv(f"python/results/dbscan/A2_klasteriai_ms{p['min_samples']}.csv")
+        lentele.to_csv(f"results/dbscan/A2_klasteriai_ms{p['min_samples']}.csv")
 
         suvestine.append({"min_samples": p["min_samples"], "eps": p["eps"],
                           "klasteriu_sk": klasteriu_sk, "triuksmas": triuksmas})
 
-    pd.DataFrame(suvestine).to_csv("python/results/dbscan/A2_suvestine.csv", index=False)
+    pd.DataFrame(suvestine).to_csv("results/dbscan/A2_suvestine.csv", index=False)
     return suvestine
 
 
@@ -160,7 +160,7 @@ def EksperimentasA3(X, klases, parametrai):
                   f"silhouette {silhouette:.3f}, ARI {ari:.3f}")
 
     lentele = pd.DataFrame(eilutes)
-    lentele.to_csv("python/results/dbscan/A3_jautrumas.csv", index=False)
+    lentele.to_csv("results/dbscan/A3_jautrumas.csv", index=False)
 
     # heatmap'ai: eilutės - min_samples, stulpeliai - eps daugiklis, langelyje - mato reikšmė
     matai = {"klasteriu_sk": "Klasterių skaičius", "triuksmas": "Triukšmo dalis",
@@ -187,7 +187,7 @@ def EksperimentasA3(X, klases, parametrai):
                 ax.text(j, i, tekstas, ha="center", va="center", color="white")
     fig.suptitle("DBSCAN parametrų jautrumas (originali erdvė)")
     fig.tight_layout()
-    fig.savefig("python/results/dbscan/figs/A3_jautrumas.png", dpi=150)
+    fig.savefig("results/dbscan/figs/A3_jautrumas.png", dpi=150)
     plt.close(fig)
 
     return lentele
@@ -232,7 +232,7 @@ def EksperimentasA4(X, klases, parametrai):
     for k in sorted(set(zb)):
         print(f"  klasteris {k}: {s[zb == k].mean():.3f} (taškų {np.sum(zb == k)})")
 
-    pd.DataFrame([eilute]).to_csv("python/results/dbscan/A4_atskaita.csv", index=False)
+    pd.DataFrame([eilute]).to_csv("results/dbscan/A4_atskaita.csv", index=False)
     return zymes
 
 
@@ -253,7 +253,7 @@ def EksperimentasA5(df, pozymiai, klases, zymes):
     # kur pateko iškraipytos eilutės?
     lentele = pd.crosstab(zymes, iskraipyta, rownames=["klasteris"], colnames=["iškraipyta"])
     print(lentele)
-    lentele.to_csv("python/results/dbscan/A5_iskraipytos.csv")
+    lentele.to_csv("results/dbscan/A5_iskraipytos.csv")
 
     # klasterių profiliai: medianos ORIGINALIAIS vienetais (ne standartizuotos), kad būtų galima interpretuoti
     profiliai = pozymiai.groupby(zymes).median()
@@ -261,7 +261,7 @@ def EksperimentasA5(df, pozymiai, klases, zymes):
     profiliai.index.name = "klasteris"
     print("\nKlasterių medianos (originalūs vienetai):")
     print(profiliai.round(3).T)
-    profiliai.to_csv("python/results/dbscan/A5_profiliai.csv")
+    profiliai.to_csv("results/dbscan/A5_profiliai.csv")
     return iskraipyta
 
 
@@ -271,7 +271,7 @@ def EksperimentasA5(df, pozymiai, klases, zymes):
 #   UMAP 5D (n_neighbors=15, min_dist=0.0) - pagal umap_analize.py
 # t-SNE bus pridėtas, kai grupė jį užbaigs
 SEKLA = 0  # fiksuota sėkla, kad rezultatai būtų atkartojami
-ERDVIU_FAILAS = "python/results/dbscan/erdves.npz"
+ERDVIU_FAILAS = "results/dbscan/erdves.npz"
 
 
 def EksperimentasB1(X):
@@ -347,7 +347,7 @@ def EksperimentasB2(erdves, X, klases, atskaita):
                                 "silhouette": sil, "zymes": zymes})
 
         paieska_df = pd.DataFrame(paieska)
-        paieska_df.drop(columns="zymes").to_csv(f"python/results/dbscan/B2_paieska_{pavadinimas}.csv", index=False)
+        paieska_df.drop(columns="zymes").to_csv(f"results/dbscan/B2_paieska_{pavadinimas}.csv", index=False)
 
         # pasirinkimo taisyklė
         tinkami = paieska_df[(paieska_df["triuksmas"] <= 0.10) & (paieska_df["klasteriu_sk"] >= 2)]
@@ -385,10 +385,10 @@ def EksperimentasB2(erdves, X, klases, atskaita):
               f"ARI su atskaita {eilute['ARI']:.3f}, sutampa {eilute['sutampa_tasku']}/{len(zymes)}")
         lentele = pd.crosstab(zymes, klases, rownames=["klasteris"], colnames=["klasė"])
         print(lentele)
-        lentele.to_csv(f"python/results/dbscan/B2_klasteriai_{pavadinimas}.csv")
+        lentele.to_csv(f"results/dbscan/B2_klasteriai_{pavadinimas}.csv")
 
     lentele = pd.DataFrame(rezultatai)
-    lentele.to_csv("python/results/dbscan/B2_rezultatai.csv", index=False)
+    lentele.to_csv("results/dbscan/B2_rezultatai.csv", index=False)
     return lentele, galutines_zymes
 
 
@@ -413,7 +413,7 @@ def klasteriu_grafikai(erdves, galutines_zymes):
         ax.axis("off")  # tušti langeliai
     fig.suptitle("DBSCAN rezultatai skirtingose erdvėse (pilki taškai - triukšmas)")
     fig.tight_layout()
-    fig.savefig("python/results/dbscan/figs/B2_klasteriai.png", dpi=150)
+    fig.savefig("results/dbscan/figs/B2_klasteriai.png", dpi=150)
     plt.close(fig)
 
 
@@ -493,14 +493,14 @@ def EksperimentasC1(pozymiai, rezultatai):
 
     poros = pd.DataFrame(poros)
     vidiniai = pd.DataFrame(vidiniai)
-    poros.to_csv("python/results/dbscan/C1_poros.csv", index=False)
-    vidiniai.to_csv("python/results/dbscan/C1_imtys.csv", index=False)
+    poros.to_csv("results/dbscan/C1_poros.csv", index=False)
+    vidiniai.to_csv("results/dbscan/C1_imtys.csv", index=False)
 
     # suvestinė: vidurkis ± st. nuokrypis kiekvienai erdvei (15 skaidrė)
     suvestine = pd.concat([poros.groupby("erdve")[["ARI", "NMI", "Jaccard"]].agg(["mean", "std", "min"]),
                            vidiniai.groupby("erdve")[["k", "triuksmas", "silhouette", "CH", "DB"]].agg(["mean", "std"])],
                           axis=1).loc[STABILUMO_ERDVES]
-    suvestine.to_csv("python/results/dbscan/C1_suvestine.csv")
+    suvestine.to_csv("results/dbscan/C1_suvestine.csv")
     print("\n", suvestine.round(3).T)
 
     # 1 grafikas: ARI pasiskirstymas (boxplot) kiekvienai erdvei
@@ -519,7 +519,7 @@ def EksperimentasC1(pozymiai, rezultatai):
     ax2.set_title("Ar imčių pakanka? (vidurkis turi nusistovėti)")
     ax2.legend()
     fig.tight_layout()
-    fig.savefig("python/results/dbscan/figs/C1_stabilumas.png", dpi=150)
+    fig.savefig("results/dbscan/figs/C1_stabilumas.png", dpi=150)
     plt.close(fig)
 
     return suvestine

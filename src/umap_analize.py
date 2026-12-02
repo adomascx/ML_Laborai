@@ -79,7 +79,7 @@ def paveiksliukogeneravimas(rinkinys, pavadinimai, titulas, failopavadinimas):
         plt.scatter(rinkinys[eilutes, 0], rinkinys[eilutes, 1], s=5, c=spalva, label=klase) #nupiešiamas taškelis ir pritaikoma spalva
     plt.legend()
     plt.title(titulas)
-    plt.savefig(f"python/results/umap/figs/{failopavadinimas}.png", dpi=150)
+    plt.savefig(f"results/umap/figs/{failopavadinimas}.png", dpi=150)
     plt.close()
     
 
@@ -107,7 +107,7 @@ def eksperimentasA1(rinkinys,pavadinimai):
                 paveiksliukogeneravimas(Y,pavadinimai, f"UMAP Kaimynai: {kaimynai}, min_dist: {min_atstumas}, sekla: {seed}", f"A1_S{seed}_K{kaimynai}_M{min_atstumas}")
 
     lentele = pd.DataFrame(rezultatai) #lentelėje gauname visą įvertinimo log'ą
-    lentele.to_csv("python/results/umap/umap_parametrai.csv", index=False)
+    lentele.to_csv("results/umap/umap_parametrai.csv", index=False)
     print("generavimas baigtas \n")
     print("Atliekama 1-ojo eksperimento analizė (išvedami apdoroti rezultatai)\n")
     lentele["TC15"] = (lentele["T15"] + lentele["C15"]) / 2
@@ -118,7 +118,7 @@ def eksperimentasA1(rinkinys,pavadinimai):
     suvestine = lentele.drop(columns="seed").groupby(["n_neighbors", "min_dist"]).agg(["mean", "std"])
     suvestine = suvestine.sort_values(("TC15", "mean"), ascending=False)
 
-    suvestine.round(4).to_csv("python/results/umap/umap_suvestine.csv")
+    suvestine.round(4).to_csv("results/umap/umap_suvestine.csv")
     print(suvestine[["TC15"]].round(4))
     
     #gaunama, kad tiksliausi rezultatai prie min_dist 0.0, kas turbūt reiškia, kad pupelės nesiskyrė tiek daug kiek atrodė.
@@ -149,7 +149,7 @@ def eksperimentasA2(rinkinys,pavadinimai):
             if(dimension == 2): paveiksliukogeneravimas(Y,pavadinimai, f"UMAP dimensija: {dimension} sekla: {seed}", f"A2_S{seed}_D{dimension}") #daugiau nei 2d negali nupiešti.
     
     lentele = pd.DataFrame(rezultatai) #lentelėje gauname visą įvertinimo log'ą
-    lentele.to_csv("python/results/umap/umap_dimensijos.csv", index=False)
+    lentele.to_csv("results/umap/umap_dimensijos.csv", index=False)
     print("Generavimas baigtas.\nPradedama analize.\n")
 
     lentele["TC15"] = (lentele["T15"]+lentele["C15"])/2
@@ -157,7 +157,7 @@ def eksperimentasA2(rinkinys,pavadinimai):
         lentele[f"skirtumas{k}"] =(lentele[f"T{k}"] - lentele[f"C{k}"]).abs() 
 
     suvestine = lentele.drop(columns="seed").groupby("n_components").agg(["mean","std"])
-    suvestine.round(4).to_csv("python/results/umap/umap_dimensijos_suvestine.csv")
+    suvestine.round(4).to_csv("results/umap/umap_dimensijos_suvestine.csv")
     print(suvestine[["TC15"]].round(4))
     print("\nAnalize baigta.\nEksperimentas A2 baigtas.\n")
 
@@ -196,16 +196,16 @@ def eksperimentasA3(X, pavadinimai):
                 stabilumas.append(eilute)
 
     metrikos = pd.DataFrame(rezultatai)
-    metrikos.to_csv("python/results/umap/umap_A3_metrikos.csv", index=False)
+    metrikos.to_csv("results/umap/umap_A3_metrikos.csv", index=False)
     stab = pd.DataFrame(stabilumas)
-    stab.to_csv("python/results/umap/umap_A3_stabilumas.csv", index=False)
+    stab.to_csv("results/umap/umap_A3_stabilumas.csv", index=False)
 
     print("Generavimas baigtas.\nPradedama analize.\n")
     grupes = ["nustatymas", "n_components"]
     suvestine = metrikos.drop(columns="seed").groupby(grupes).agg(["mean", "std"])
-    suvestine.round(4).to_csv("python/results/umap/umap_A3_metrikos_suvestine.csv")
+    suvestine.round(4).to_csv("results/umap/umap_A3_metrikos_suvestine.csv")
     stab_suvestine = stab.drop(columns=["seed1", "seed2"]).groupby(grupes).agg(["mean", "std"])
-    stab_suvestine.round(4).to_csv("python/results/umap/umap_A3_stabilumas_suvestine.csv")
+    stab_suvestine.round(4).to_csv("results/umap/umap_A3_stabilumas_suvestine.csv")
     print(suvestine.round(4))
     print(stab_suvestine.round(4))
     print("\nAnalize baigta.\nEksperimentas A3 baigtas.\n")
@@ -261,15 +261,15 @@ def eksperimentasBirC(X_a, X_b, X_c, pavadinimai, pavadinimai_c, liko):
         print(dimensija, "atskaitos taskas apskaiciuotas")
 
     lentele = pd.DataFrame(rezultatai)
-    lentele.to_csv("python/results/umap/umap_BC.csv", index=False)
+    lentele.to_csv("results/umap/umap_BC.csv", index=False)
     baze_lentele = pd.DataFrame(baze)
-    baze_lentele.to_csv("python/results/umap/umap_BC_atskaita.csv", index=False)
+    baze_lentele.to_csv("results/umap/umap_BC_atskaita.csv", index=False)
 
     print("Generavimas baigtas.\nPradedama analize.\n")
     suvestine = lentele.drop(columns="seed").groupby("n_components").agg(["mean", "std"])
-    suvestine.round(4).to_csv("python/results/umap/umap_BC_suvestine.csv")
+    suvestine.round(4).to_csv("results/umap/umap_BC_suvestine.csv")
     baze_suvestine = baze_lentele.drop(columns=["seed1", "seed2"]).groupby("n_components").agg(["mean", "std"])
-    baze_suvestine.round(4).to_csv("python/results/umap/umap_BC_atskaita_suvestine.csv")
+    baze_suvestine.round(4).to_csv("results/umap/umap_BC_atskaita_suvestine.csv")
 
     #pagrindiniai palyginimai: B ir C prieš A vs A atskaitos tašką
     palyginimas = pd.DataFrame({
@@ -287,10 +287,10 @@ def eksperimentasBirC(X_a, X_b, X_c, pavadinimai, pavadinimai_c, liko):
 
 
 def main():
-    os.makedirs("python/results/umap/figs/", exist_ok=True) #pasidarome vietą, kurioje generuojami paveikslėliai
+    os.makedirs("results/umap/figs/", exist_ok=True) #pasidarome vietą, kurioje generuojami paveikslėliai
 
     #nuskaitymas
-    df = pd.read_csv("python/results/A21_cleaned.csv")
+    df = pd.read_csv("results/A21_cleaned.csv")
 
     pavadinimai = df["class"].to_numpy() #nuskaitoma klasė, to_numpy paverčia į masyvą ["CALI","BOMBAY"...]. Praktiškai nuskaito kiekvienos eilutės klasę
     pozymiai = df.drop(columns=["class", "change_log"]) #atmetami neaktualūs stulpeliai
@@ -305,11 +305,11 @@ def main():
     #EKSPERIMENTAS A2 su originaliu duomenų rinkiniu
     #Eksperimento tikslas - ištirti, prie kurios dimensijos geriausiai veikia pasirinkti parametrai
     #Tiriamas parametras - n_components, tiriamos 4 vertės: 2,3,5,10 ir 5 sėklos, praktiškai 20 kombinacijų
-    #eksperimentasA2(X,pavadinimai)  #jau atlikta, rezultatai: python/results/umap/umap_dimensijos.csv
+    #eksperimentasA2(X,pavadinimai)  #jau atlikta, rezultatai: results/umap/umap_dimensijos.csv
 
     #EKSPERIMENTAS A3 su originaliu duomenų rinkiniu
     #Eksperimento tikslas - palyginti numatytuosius ir geriausius parametrus visomis metrikomis ir įvertinti stabilumą tarp sėklų
-    #eksperimentasA3(X, pavadinimai)  #jau atlikta, rezultatai: python/results/umap/umap_A3_*.csv
+    #eksperimentasA3(X, pavadinimai)  #jau atlikta, rezultatai: results/umap/umap_A3_*.csv
 
     #EKSPERIMENTAS C su rinkiniu be išskirčių
     #Eksperimento tikslas - ištirti pasirinktų parametrų jautrumą (kartu su eksperimentu B), įrodyti, kad parametrai teisingi

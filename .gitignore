@@ -1,5 +1,6 @@
 # Claude config
 .claude
+CLAUDE.md
 
 # Python silliness
 __pycache__/
@@ -10,13 +11,8 @@ venv/
 uv-cache/
 
 # Generated outputs
-python/results/figs/
-python/results/umap/
-python/results/dbscan/
-python/results/mds/
-python/results/pca/
+results/*/
 
 # misc Markdown files
 *.md
-!TODO.md
 !README.md
