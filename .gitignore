@@ -10,6 +10,7 @@ venv/
 uv-cache/
 
 # Generated outputs
+results/
 python/results/figs/
 
 # misc Markdown files
