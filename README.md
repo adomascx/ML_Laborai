@@ -1,4 +1,4 @@
-# 2 Laboratorinis Darbas
+# 3 Laboratorinis Darbas
 
 Duomenų tyrybos ir mašininio mokymosi 2-as laboratorinis darbas, naudojant "UCI Dry Bean" duomenų aibę
 
@@ -10,7 +10,7 @@ Duomenų tyrybos ir mašininio mokymosi 2-as laboratorinis darbas, naudojant "UC
 
 ## Projekto Struktūra
 
-- [2 Laboratorinis Darbas](#2-laboratorinis-darbas)
+- [3 Laboratorinis Darbas](#3-laboratorinis-darbas)
   - [Komandos nariai](#komandos-nariai)
   - [Projekto Struktūra](#projekto-struktūra)
   - [Pradiniai duomenys - DRY BEAN A20–A23 STUDENTAMS](#pradiniai-duomenys---dry-bean-a20a23-studentams)
