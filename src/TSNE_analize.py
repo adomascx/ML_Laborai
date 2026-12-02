@@ -20,8 +20,8 @@ TIRIAMOS_DIMENSIJOS = [2, 4]
 KAIMYNAI = [5, 15, 50]
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-RESULTS_DIR = ROOT_DIR / "python" / "results" / "tsne"
-DATA_FILE = ROOT_DIR / "python" / "results" / "A21_cleaned.csv"
+RESULTS_DIR = ROOT_DIR / "results" / "tsne"
+DATA_FILE = ROOT_DIR / "results" / "A21_cleaned.csv"
 
 
 def projekcija(X, seed, dimensija, perplexity):

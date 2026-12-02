@@ -7,7 +7,7 @@ pd.set_option("display.precision", 17) #kad neapvalintu po kablelio
 
 script_dir = Path(__file__).resolve().parent
 project_root = script_dir.parent
-results_dir = script_dir / "results"
+results_dir = project_root / "results"
 
 input_file = results_dir / "A21_deduped.csv"
 output_file = results_dir / "A21_cleaned.csv"

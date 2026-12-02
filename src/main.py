@@ -11,7 +11,7 @@ pd.set_option("display.precision", 17)
 
 script_dir = Path(__file__).resolve().parent
 project_root = script_dir.parent
-results_dir = script_dir / "results"
+results_dir = project_root / "results"
 
 input_file = project_root / "A21.csv"
 output_file = results_dir / "A21_deduped.csv"

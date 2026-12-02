@@ -7,13 +7,13 @@ from sklearn.decomposition import PCA
 # --- Settings: adjust to your files and column names ---
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = SCRIPT_DIR.parent
-RESULTS_DIR = SCRIPT_DIR / "results"
+RESULTS_DIR = PROJECT_ROOT / "results"
 
 
 RAW_FILE   = PROJECT_ROOT / "A21.csv"
 CLEAN_FILE = RESULTS_DIR / "A21_cleaned.csv"
 KEY = ["Area", "Perimeter", "AspectRation", "roundness", "Solidity", "ShapeFactor4"]
-OUT = SCRIPT_DIR / "results" / "figs"
+OUT = PROJECT_ROOT / "results" / "figs"
 OUT.mkdir(parents=True, exist_ok=True)
 
 # Same colour for each class in every chart

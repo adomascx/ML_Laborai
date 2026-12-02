@@ -1,29 +1,33 @@
 import os
-import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from sklearn.decomposition import PCA
-from sklearn.manifold import trustworthiness #algoritmų išvesčių įvertinimui
+from sklearn.manifold import MDS, trustworthiness #algoritmų išvesčių įvertinimui
 from sklearn.neighbors import NearestNeighbors #artimiausių kaimynų paieškai
 from scipy.spatial.distance import pdist #atstumai tarp visų taškų porų
 from scipy.stats import spearmanr #Spearmano koreliacija
 
-#PCA deterministinis, todėl sėklos nenaudojamos
-
 #tiriami parametrai
+SEKLOS = [627774, 123456, 654321, 8888, 149] #random_state, tik atsitiktinei pradžiai
 DIMENSIJOS = [2, 3, 4, 5, 10] #n_components
 
 #bendri kintamieji
 SPALVOS = {"BARBUNYA": "#1f77b4", "BOMBAY": "#d62728", "CALI": "#2ca02c"} #tokios pačios, kaip umap_analize.py
 
-#pasirinkta dimensija
+#geriausi parametrai
+GERIAUSIA_PRADZIA = "classical_mds" #pagal eksperimentasA1()
 GERIAUSIA_DIMENSIJA = 4 #pagal eksperimentasA2(): mažiausia dimensija, kurioje visiems k T > 0.95 ir |T - C| < 0.05
 TIRIAMOS_DIMENSIJOS = [2, GERIAUSIA_DIMENSIJA] #2 - vizualizacijai
 
+#eksperimentui A1: pavadinimas -> init. Numatytasis sklearn 1.9 init - "random"
+NUSTATYMAI = {"numatytieji": "random",
+              "geriausi": GERIAUSIA_PRADZIA}
+
 
 #PAGALBINĖS FUNKCIJOS
-def projekcija(X, dimensija):
-    return PCA(n_components=dimensija).fit_transform(X)
+def projekcija(X, dimensija, pradzia=GERIAUSIA_PRADZIA, seed=0):
+    #vienas metrinio MDS (SMACOF) paleidimas. Sėkla įtakoja tik atsitiktinę pradžią
+    modelis = MDS(n_components=dimensija, metric_mds=True, metric="euclidean", init=pradzia, n_init=1, random_state=seed)
+    return modelis.fit_transform(X)
 
 def kaimynai_lentele(Y, k):
     #kiekvieno taško k artimiausių kaimynų eilučių numeriai (k+1, nes artimiausias yra pats taškas)
@@ -66,45 +70,44 @@ def paveiksliukogeneravimas(rinkinys, pavadinimai, titulas, failopavadinimas):
     plt.gca().set_aspect("equal", adjustable="datalim") #ašių santykis 1:1
     plt.legend()
     plt.title(titulas)
-    plt.savefig(f"python/results/pca/figs/{failopavadinimas}.png", dpi=150)
+    plt.savefig(f"results/mds/figs/{failopavadinimas}.png", dpi=150)
     plt.close()
 
 
-def eksperimentasA1(X, pozymiai, pavadinimai):
-    #Eksperimento tikslas - paaiškinta dispersija, požymių svoriai komponentėse ir 2D projekcija
-    print("\nPradedamas eksperimentas A1 - paaiškinta dispersija ir požymių svoriai")
-    pca = PCA().fit(X)
+def eksperimentasA1(X, pavadinimai):
+    #Eksperimento tikslas - palyginti numatytuosius (atsitiktinė pradžia) ir pagrįstus (klasikinio MDS pradžia) parametrus 2D
+    #atsitiktinė pradžia stochastinė, todėl paleidžiama su 5 sėklomis ir pateikiamas vidurkis ± sd
+    print("\nPradedamas eksperimentas A1 - numatytieji vs geriausi parametrai")
+    rezultatai = []
+    for nustatymas, pradzia in NUSTATYMAI.items():
+        seklos = SEKLOS if pradzia == "random" else [0]
+        for seed in seklos:
+            Y = projekcija(X, 2, pradzia, seed)
+            rezultatai.append({"nustatymas": nustatymas, "seed": seed, **ivertinti(X, Y, pavadinimai)})
+            print(nustatymas, seed)
+        paveiksliukogeneravimas(Y, pavadinimai, f"MDS 2D, init: {pradzia}", f"A1_{nustatymas}")
 
-    dispersija = pd.DataFrame({"dalis": pca.explained_variance_ratio_,
-                               "kaupiamoji": np.cumsum(pca.explained_variance_ratio_)},
-                              index=[f"PC{i + 1}" for i in range(len(pca.explained_variance_ratio_))])
-    dispersija.round(4).to_csv("python/results/pca/pca_dispersija.csv")
-    print(dispersija.round(4))
-
-    #požymių svoriai (loadings): koreliacija tarp požymio ir komponentės
-    svoriai = pd.DataFrame(pca.components_[:GERIAUSIA_DIMENSIJA].T * np.sqrt(pca.explained_variance_[:GERIAUSIA_DIMENSIJA]),
-                           index=pozymiai.columns, columns=dispersija.index[:GERIAUSIA_DIMENSIJA])
-    svoriai.round(3).to_csv("python/results/pca/pca_svoriai.csv")
-    print(svoriai.round(3))
-
-    paveiksliukogeneravimas(pca.transform(X), pavadinimai, "PCA 2D", "A1_2d")
+    lentele = pd.DataFrame(rezultatai)
+    lentele.to_csv("results/mds/mds_A1.csv", index=False)
+    suvestine = lentele.drop(columns="seed").groupby("nustatymas").agg(["mean", "std"])
+    suvestine.round(4).to_csv("results/mds/mds_A1_suvestine.csv")
+    print(suvestine.round(4).T)
     print("\nEksperimentas A1 baigtas.\n")
 
 def eksperimentasA2(X, pavadinimai):
     #Eksperimento tikslas - nustatyti tinkamiausią dimensiją
     print("\nPradedamas eksperimentas A2 - nustatoma geriausia dimensija")
-    kaupiamoji = np.cumsum(PCA().fit(X).explained_variance_ratio_)
     rezultatai = []
     for dimensija in DIMENSIJOS:
         Y = projekcija(X, dimensija)
-        rezultatai.append({"n_components": dimensija, "dispersija": kaupiamoji[dimensija - 1], **ivertinti(X, Y, pavadinimai)})
+        rezultatai.append({"n_components": dimensija, **ivertinti(X, Y, pavadinimai)})
         print(dimensija)
 
     lentele = pd.DataFrame(rezultatai)
     lentele["TC15"] = (lentele["T15"] + lentele["C15"]) / 2
     for k in [5, 15, 50]:
         lentele[f"skirtumas{k}"] = (lentele[f"T{k}"] - lentele[f"C{k}"]).abs() #gera, kai |T - C| < 0.05
-    lentele.round(4).to_csv("python/results/pca/pca_dimensijos.csv", index=False)
+    lentele.round(4).to_csv("results/mds/mds_dimensijos.csv", index=False)
     print(lentele.round(4))
     print("\nEksperimentas A2 baigtas.\n")
 
@@ -130,26 +133,26 @@ def eksperimentasBirC(X_a, X_b, X_c, pavadinimai, pavadinimai_c, liko):
         print(dimensija)
 
         if dimensija == 2:
-            paveiksliukogeneravimas(Y_b, pavadinimai, "PCA B (be koreliuotų požymių)", "B_2d")
-            paveiksliukogeneravimas(Y_c, pavadinimai_c, "PCA C (be išskirčių)", "C_2d")
+            paveiksliukogeneravimas(Y_b, pavadinimai, "MDS B (be koreliuotų požymių)", "B_2d")
+            paveiksliukogeneravimas(Y_c, pavadinimai_c, "MDS C (be išskirčių)", "C_2d")
 
     lentele = pd.DataFrame(rezultatai).set_index("n_components").T #požymiai eilutėmis, kad tilptų ekrane
-    lentele.round(4).to_csv("python/results/pca/pca_BC.csv")
+    lentele.round(4).to_csv("results/mds/mds_BC.csv")
     print(lentele.round(4))
     print("\nEksperimentas B ir C baigtas.\n")
 
 
 def main():
-    os.makedirs("python/results/pca/figs/", exist_ok=True)
+    os.makedirs("results/mds/figs/", exist_ok=True)
 
     #nuskaitymas, tas pats kaip umap_analize.py
-    df = pd.read_csv("python/results/A21_cleaned.csv")
+    df = pd.read_csv("results/A21_cleaned.csv")
     pavadinimai = df["class"].to_numpy()
     pozymiai = df.drop(columns=["class", "change_log"])
     X = ((pozymiai - pozymiai.mean()) / pozymiai.std()).to_numpy()
 
-    #EKSPERIMENTAS A1 - paaiškinta dispersija ir požymių svoriai
-    eksperimentasA1(X, pozymiai, pavadinimai)
+    #EKSPERIMENTAS A1 - numatytieji vs geriausi parametrai
+    eksperimentasA1(X, pavadinimai)
 
     #EKSPERIMENTAS A2 - tinkamiausia dimensija
     eksperimentasA2(X, pavadinimai)
