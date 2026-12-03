@@ -11,7 +11,7 @@ venv/
 uv-cache/
 
 # Generated outputs
-results/*/
+python/results/*
 
 # misc Markdown files
 *.md
