@@ -418,7 +418,7 @@ def klasteriu_grafikai(erdves, galutines_zymes):
 
 # 8 ŽINGSNIS: stabilumas (užduoties 13-15 skaidrės)
 IMCIU_SK = 20  # N = 20 imčių, random_state = 0..19
-STABILUMO_ERDVES = ["Originali", "PCA 2D", "PCA 4D", "UMAP 2D", "UMAP 5D"]  # MDS praleistas - per lėtas (~1 min/kartą)
+STABILUMO_ERDVES = ["Originali", "PCA 2D", "PCA 4D", "UMAP 2D", "UMAP 5D"]  # visos B1 erdvės
 
 
 def sumazinti(Xs, pavadinimas, seed):
