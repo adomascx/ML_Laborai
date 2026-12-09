@@ -7,10 +7,11 @@ import matplotlib.pyplot as plt
 from sklearn.preprocessing import RobustScaler, normalize
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
-from sklearn.metrics import (silhouette_score, silhouette_samples, calinski_harabasz_score,
+from sklearn.metrics import (silhouette_score, calinski_harabasz_score,
                              davies_bouldin_score, adjusted_rand_score, normalized_mutual_info_score)
 from scipy.optimize import linear_sum_assignment  # klasterių numerių suderinimui tarp dviejų rezultatų
 import umap
+from joblib import Parallel, delayed  # lygiagretus imčių skaičiavimas (C1)
 
 os.makedirs("results/kmeans/figs/", exist_ok=True)  # vieta rezultatams ir paveikslėliams
 pd.set_option("display.width", 200)  # kad plačios lentelės nebūtų sutrumpintos išvestyje
@@ -24,7 +25,7 @@ N_INIT = 10  # kiek kartų k-means paleidžiamas su skirtingais pradiniais centr
 
 df = pd.read_csv("results/A21_cleaned.csv")  # trūkstamos reikšmės ir dublikatai pašalinti 1 laboratoriniame
 
-# klasė NEnaudojama klasterizavimui - tik empyriniam k ir papildomam palyginimui
+# klasė NEnaudojama klasterizavimui - tik empyriniam k
 klases = df["class"].to_numpy()
 
 # paliekame tik skaitinius požymius (kategorinių koduoti nereikia)
@@ -51,12 +52,6 @@ isskirtys = (pozymiai < q1 - 1.5 * (q3 - q1)) | (pozymiai > q3 + 1.5 * (q3 - q1)
 # Išskirčių NEšaliname: 2 laboratorinis parodė, kad jų šalinimas struktūros nekeičia, o k-means jas parodys pats.
 X = RobustScaler().fit_transform(pozymiai)
 
-# iškraipytos eilutės: nesutampa geometrinės formulės (leidžiama 5 % paklaida)
-#   Area turi būti = pi/4 * EquivDiameter^2,  MajorAxisLength turi būti = AspectRation * MinorAxisLength
-# Klasterizavimui nenaudojama - tik paaiškinti, kas pateko į mažus klasterius
-iskraipyta = ((np.abs(df["Area"] / (np.pi / 4 * df["EquivDiameter"] ** 2) - 1) > 0.05) |
-              (np.abs(df["MajorAxisLength"] / (df["AspectRation"] * df["MinorAxisLength"]) - 1) > 0.05)).to_numpy()
-
 # empyrinis k: žinomų pupelių veislių skaičius duomenyse (dalykinės srities žinios)
 EMPIRINIS_K = len(set(klases))
 
@@ -66,7 +61,6 @@ print("Likę požymiai:", list(pozymiai.columns))
 print("Klasės:", pd.Series(klases).value_counts().to_dict())
 print("IQR išskirčių pagal požymį:", isskirtys.sum().to_dict())
 print(f"Eilučių su bent viena išskirtimi: {isskirtys.any(axis=1).sum()} ({isskirtys.any(axis=1).mean():.1%})")
-print("Iškraipytų eilučių:", iskraipyta.sum())
 
 
 # --- pagalbinės funkcijos ---
@@ -104,21 +98,6 @@ def suderinti(atskaita, zymes):
     return np.array([zemelapis[z] for z in zymes])
 
 
-def silueto_diagrama(ax, Y, zymes, pavadinimas):
-    # klasikinė silueto diagrama: kiekvieno klasterio taškų silueto reikšmės, surūšiuotos
-    s = silhouette_samples(Y, zymes)
-    y0 = 0
-    for j in sorted(set(zymes)):
-        sj = np.sort(s[zymes == j])
-        ax.fill_betweenx(np.arange(y0, y0 + len(sj)), 0, sj, color=plt.cm.tab10(j % 10))
-        ax.text(-0.08, y0 + len(sj) / 2, str(j))
-        y0 += len(sj) + 30
-    ax.axvline(s.mean(), color="red", linestyle="--")
-    ax.set_title(f"{pavadinimas}, vid. siluetas {s.mean():.3f}")
-    ax.set_xlabel("Silueto reikšmė")
-    ax.set_yticks([])
-
-
 def vidiniai_matai(Y, zymes):
     return {"silhouette": silhouette_score(Y, zymes),
             "CH": calinski_harabasz_score(Y, zymes),
@@ -126,41 +105,33 @@ def vidiniai_matai(Y, zymes):
 
 
 # 2 ŽINGSNIS: optimalaus klasterių skaičiaus parinkimas (užduoties 3 punktas, 6 skaidrė)
-def EksperimentasA1(X, klases):
-    # Eksperimento tikslas - rasti optimalų k keliais būdais ir palyginti jų siūlymus:
+def EksperimentasA1(X):
+    # Eksperimento tikslas - rasti optimalų k trimis būdais ir palyginti jų siūlymus:
     #   Empyrinis - dalykinės žinios: kiek pupelių veislių yra duomenyse
     #   Elbow - inercija (taškų atstumų iki savo centro kvadratų suma) mažėja didinant k;
     #           ten, kur kreivė "lūžta", papildomas klasteris jau mažai ką duoda
     #   Vidutinis siluetas ↑ - kaip gerai taškas tinka savo klasteriui, palyginus su artimiausiu kitu (-1..1)
-    #   Papildomai: Calinski-Harabasz ↑ (tarpklasterinė / vidinė sklaida) ir Davies-Bouldin ↓ - jų maksimumas /
-    #   minimumas taip pat siūlo k (NbClust straipsnio idėja: kiekvienas indeksas "balsuoja")
-    eilutes, visos_zymes = [], {}
+    eilutes = []
     for k in K_REIKSMES:
         km = KMeans(n_clusters=k, n_init=N_INIT, random_state=SEKLA).fit(X)
-        visos_zymes[k] = km.labels_
-        eilutes.append({"k": k, "inercija": km.inertia_, **vidiniai_matai(X, km.labels_),
-                        "ARI_klases": adjusted_rand_score(klases, km.labels_)})
+        eilutes.append({"k": k, "inercija": km.inertia_, "silhouette": silhouette_score(X, km.labels_)})
     lentele = pd.DataFrame(eilutes)
     lentele.to_csv("results/kmeans/A1_k_parinkimas.csv", index=False)
     print("\n", lentele.round(3).to_string(index=False))
 
     siulymai = {"Empyrinis (veislių sk.)": EMPIRINIS_K,
                 "Elbow (lūžio taškas)": K_REIKSMES[kelio_taskas(lentele["inercija"].to_numpy())],
-                "Vidutinis siluetas (max)": K_REIKSMES[lentele["silhouette"].idxmax()],
-                "Calinski-Harabasz (max)": K_REIKSMES[lentele["CH"].idxmax()],
-                "Davies-Bouldin (min)": K_REIKSMES[lentele["DB"].idxmin()]}
+                "Vidutinis siluetas (max)": K_REIKSMES[lentele["silhouette"].idxmax()]}
     pd.Series(siulymai, name="k").to_csv("results/kmeans/A1_siulymai.csv")
     print("\nSiūlomas k:")
     for metodas, k in siulymai.items():
         print(f"  {metodas}: {k}")
 
-    # grafikas: 4 kriterijai pagal k
-    fig, asys = plt.subplots(1, 4, figsize=(20, 4))
+    # grafikas: Elbow ir silueto kreivės pagal k
+    fig, asys = plt.subplots(1, 2, figsize=(12, 4))
     for ax, (stulpelis, pavadinimas, siulymas) in zip(asys, [
             ("inercija", "Elbow: inercija ↓", "Elbow (lūžio taškas)"),
-            ("silhouette", "Vidutinis siluetas ↑", "Vidutinis siluetas (max)"),
-            ("CH", "Calinski-Harabasz ↑", "Calinski-Harabasz (max)"),
-            ("DB", "Davies-Bouldin ↓", "Davies-Bouldin (min)")]):
+            ("silhouette", "Vidutinis siluetas ↑", "Vidutinis siluetas (max)")]):
         ax.plot(lentele["k"], lentele[stulpelis], marker="o")
         k = siulymai[siulymas]
         ax.scatter(k, lentele.loc[lentele["k"] == k, stulpelis], color="red", s=80, zorder=3, label=f"siūlo k={k}")
@@ -173,135 +144,42 @@ def EksperimentasA1(X, klases):
     fig.savefig("results/kmeans/figs/A1_k_parinkimas.png", dpi=150)
     plt.close(fig)
 
-    # silueto diagramos k = 2..5: parodo ne tik vidurkį, bet ir kiekvieno klasterio kokybę bei dydį
-    fig, asys = plt.subplots(1, 4, figsize=(20, 5))
-    for ax, k in zip(asys, [2, 3, 4, 5]):
-        silueto_diagrama(ax, X, visos_zymes[k], f"k={k}")
-    fig.suptitle("Silueto diagramos (raudona linija - vidurkis)")
-    fig.tight_layout()
-    fig.savefig("results/kmeans/figs/A1_silueto_diagramos.png", dpi=150)
-    plt.close(fig)
-
-    # kaip klasteriai skyla didinant k: kryžminės lentelės su klasėmis ir iškraipytomis eilutėmis
-    dalys = []
-    for k in [2, 3, 4, 5, 6]:
-        z = visos_zymes[k]
-        lent = pd.crosstab(z, klases, rownames=["klasteris"], colnames=["klasė"])
-        lent["iškraipytos"] = pd.Series(iskraipyta).groupby(z).sum()
-        lent.insert(0, "k", k)
-        dalys.append(lent)
-    skilimas = pd.concat(dalys)
-    skilimas.to_csv("results/kmeans/A1_skilimas.csv")
-    print("\nKlasterių sudėtis didinant k:\n", skilimas)
-
     return lentele, siulymai
 
 
-# Galutinis k originalioje erdvėje. Pasirinkta pagal A1 (2026-12-09 paleidimas):
-#   siluetas siūlo k=3, bet tada CALI ir BARBUNYA lieka viename klasteryje, o atskirai išskiriamos tik iškraipytos
-#   eilutės; k=4 = 3 veislės (empyrinis k) + iškraipytų eilučių klasteris, ARI su klasėmis 0.78 vs 0.34.
-GALUTINIS_K = 4
+# Galutinis k originalioje erdvėje: 2 iš 3 metodų (empyrinis ir vidutinis siluetas) siūlo k=3, Elbow - k=5.
+GALUTINIS_K = 3
 
 
 # 3 ŽINGSNIS: kaip keičiasi rezultatai keičiant parametrus (6 skaidrė: "panašumo matai ir pan.")
-def k_medianos(X, k, seed, n_init=N_INIT, max_iter=100):
-    # k-means variantas su Manhatano (L1) atstumu: taškas priskiriamas artimiausiam centrui pagal L1,
-    # centras = klasterio MEDIANA (ne vidurkis), nes būtent mediana minimizuoja L1 atstumų sumą.
-    # sklearn tokio neturi, todėl paprastas Lloyd algoritmas parašytas čia.
-    rng = np.random.default_rng(seed)
-    geriausia_suma, geriausios_zymes = np.inf, None
-    for _ in range(n_init):
-        centrai = X[rng.choice(len(X), k, replace=False)]  # atsitiktiniai pradiniai centrai
-        zymes = None
-        for _ in range(max_iter):
-            atstumai = np.abs(X[:, None, :] - centrai[None, :, :]).sum(axis=2)  # n x k L1 atstumų matrica
-            naujos = atstumai.argmin(axis=1)
-            if zymes is not None and np.array_equal(naujos, zymes):
-                break  # priskyrimai nebesikeičia - konvergavo
-            zymes = naujos
-            centrai = np.array([np.median(X[zymes == j], axis=0) if np.any(zymes == j) else centrai[j]
-                                for j in range(k)])
-        suma = atstumai.min(axis=1).sum()
-        if suma < geriausia_suma:
-            geriausia_suma, geriausios_zymes = suma, zymes
-    return geriausios_zymes
-
-
-ATSTUMO_MATAI = {"euklidinis": "euclidean", "kosinusinis": "cosine", "Manhatano": "manhattan"}
+ATSTUMO_MATAI = {"euklidinis": "euclidean", "kosinusinis": "cosine"}
 
 
 def klasterizuoti(X, k, matas, seed=SEKLA):
     if matas == "euklidinis":  # standartinis k-means
         return KMeans(n_clusters=k, n_init=N_INIT, random_state=seed).fit_predict(X)
-    if matas == "kosinusinis":  # sferinis k-means: eilutės normuojamos į ilgį 1 -> svarbi kryptis, ne dydis
-        return KMeans(n_clusters=k, n_init=N_INIT, random_state=seed).fit_predict(normalize(X))
-    return k_medianos(X, k, seed)  # Manhatano
+    # sferinis k-means: eilutės normuojamos į ilgį 1 -> svarbi kryptis, ne dydis.
+    # sklearn KMeans kito atstumo nepalaiko (vidurkis optimalus tik euklidiniam), todėl kosinusinis - per normavimą
+    return KMeans(n_clusters=k, n_init=N_INIT, random_state=seed).fit_predict(normalize(X))
 
 
-def EksperimentasA2(X, klases):
-    # Eksperimento tikslas - ištirti, kaip rezultatą keičia:
-    #   a) atstumo (panašumo) matas: euklidinis, kosinusinis, Manhatano;
-    #      siluetas kiekvienam skaičiuojamas SAVO mato prasme ir dar euklidiniu (palyginamumui)
-    #   b) pradinių centrų parinkimas: k-means++ (centrai išdėliojami toli vienas nuo kito) vs atsitiktinis,
-    #      su vienu paleidimu (n_init=1) per 20 sėklų - k-means randa tik lokalų minimumą, todėl
-    #      rezultatas gali priklausyti nuo pradžios
-
-    atskaita = klasterizuoti(X, GALUTINIS_K, "euklidinis")
-
-    # a) atstumo matai: silueto kreivė pagal k ir rezultatas su GALUTINIS_K
-    kreives, eilutes, zymes_k = [], [], {}
-    for matas, metrika in ATSTUMO_MATAI.items():
-        for k in K_REIKSMES:
-            z = klasterizuoti(X, k, matas)
-            kreives.append({"matas": matas, "k": k, "silhouette_savo": silhouette_score(X, z, metric=metrika)})
-            if k == GALUTINIS_K:
-                zymes_k[matas] = z
-                eilutes.append({"matas": matas, "k": k,
-                                "silhouette_savo": silhouette_score(X, z, metric=metrika),
-                                "silhouette_euklid": silhouette_score(X, z),
-                                "ARI_su_euklid": adjusted_rand_score(atskaita, z),
-                                "ARI_klases": adjusted_rand_score(klases, z),
-                                "dydziai": sorted(np.bincount(z).tolist(), reverse=True)})
-    kreives = pd.DataFrame(kreives)
-    matai = pd.DataFrame(eilutes)
-    kreives.to_csv("results/kmeans/A2_matai_kreives.csv", index=False)
+def EksperimentasA2(X):
+    # Eksperimento tikslas - ištirti, kaip rezultatą keičia atstumo (panašumo) matas: euklidinis vs kosinusinis.
+    # Siluetas kiekvienam skaičiuojamas SAVO mato prasme ir dar euklidiniu (palyginamumui).
+    zymes_k = {matas: klasterizuoti(X, GALUTINIS_K, matas) for matas in ATSTUMO_MATAI}
+    atskaita = zymes_k["euklidinis"]
+    matai = pd.DataFrame([{"matas": matas, "k": GALUTINIS_K,
+                           "silhouette_savo": silhouette_score(X, z, metric=metrika),
+                           "silhouette_euklid": silhouette_score(X, z),
+                           "ARI_su_euklid": adjusted_rand_score(atskaita, z),
+                           "dydziai": sorted(np.bincount(z).tolist(), reverse=True)}
+                          for (matas, metrika), z in zip(ATSTUMO_MATAI.items(), zymes_k.values())])
     matai.to_csv("results/kmeans/A2_matai.csv", index=False)
     print("\nAtstumo matų palyginimas (k =", GALUTINIS_K, "):\n", matai.round(3).to_string(index=False))
-    for matas, z in zymes_k.items():
-        print(f"\n{matas}:\n", pd.crosstab(z, klases, rownames=["klasteris"], colnames=["klasė"]))
 
-    # b) pradinių centrų jautrumas
-    init_eilutes = []
-    for init in ["k-means++", "random"]:
-        for seed in range(20):
-            km = KMeans(n_clusters=GALUTINIS_K, init=init, n_init=1, random_state=seed).fit(X)
-            init_eilutes.append({"init": init, "seed": seed, "inercija": km.inertia_,
-                                 "ARI_su_atskaita": adjusted_rand_score(atskaita, km.labels_)})
-    init_lentele = pd.DataFrame(init_eilutes)
-    init_lentele.to_csv("results/kmeans/A2_init.csv", index=False)
-    print("\nPradinių centrų jautrumas (n_init=1, 20 sėklų):")
-    print(init_lentele.groupby("init")[["inercija", "ARI_su_atskaita"]].agg(["mean", "std", "min", "max"]).round(3))
-
-    # grafikai: silueto kreivės pagal matą + inercijos sklaida pagal init
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 4.5))
-    for matas in ATSTUMO_MATAI:
-        km = kreives[kreives["matas"] == matas]
-        ax1.plot(km["k"], km["silhouette_savo"], marker="o", label=matas)
-    ax1.set_xlabel("k")
-    ax1.set_ylabel("Vidutinis siluetas (savo atstumo matu)")
-    ax1.set_title("Silueto kreivė su skirtingais atstumo matais")
-    ax1.legend()
-    inits = ["k-means++", "random"]
-    ax2.boxplot([init_lentele.loc[init_lentele["init"] == i, "inercija"] for i in inits], tick_labels=inits)
-    ax2.set_ylabel("Inercija (mažiau - geriau)")
-    ax2.set_title(f"Pradinių centrų įtaka (k={GALUTINIS_K}, n_init=1, 20 sėklų)")
-    fig.tight_layout()
-    fig.savefig("results/kmeans/figs/A2_parametrai.png", dpi=150)
-    plt.close(fig)
-
-    # klasteriai su skirtingais matais PCA 2D projekcijoje (spalvos suderintos su euklidiniu)
+    # klasteriai su abiem matais PCA 2D projekcijoje (spalvos suderintos su euklidiniu)
     Y2 = PCA(n_components=2).fit_transform(X)
-    fig, asys = plt.subplots(1, 3, figsize=(16, 4.5))
+    fig, asys = plt.subplots(1, 2, figsize=(11, 4.5))
     for ax, (matas, z) in zip(asys, zymes_k.items()):
         zs = suderinti(atskaita, z)
         ax.scatter(Y2[:, 0], Y2[:, 1], s=4, c=zs, cmap="tab10", vmin=0, vmax=9)
@@ -313,11 +191,11 @@ def EksperimentasA2(X, klases):
     fig.savefig("results/kmeans/figs/A2_matai_klasteriai.png", dpi=150)
     plt.close(fig)
 
-    return matai, init_lentele
+    return matai
 
 
 # 4 ŽINGSNIS: atskaitos rezultatas ir klasterių interpretacija (užduoties 6 ir 8 punktai, 10 skaidrė)
-def EksperimentasA3(X, klases):
+def EksperimentasA3(X):
     # Eksperimento tikslas - galutinis originalios erdvės rezultatas. Jis yra ATSKAITA, su kuria lyginsime
     # klasterizavimą sumažintose erdvėse. Taip pat:
     #   klasterių profiliai - medianos ORIGINALIAIS vienetais (interpretacijai)
@@ -329,8 +207,6 @@ def EksperimentasA3(X, klases):
     eilute = {"erdve": "Originali", "algoritmas": "k-means",
               "parametrai": f"k={GALUTINIS_K}, euklidinis, k-means++, n_init={N_INIT}, random_state={SEKLA}",
               "k": GALUTINIS_K, **vidiniai_matai(X, zymes), "inercija": km.inertia_,
-              "ARI_klases": adjusted_rand_score(klases, zymes),
-              "NMI_klases": normalized_mutual_info_score(klases, zymes),
               "data": date.today().isoformat()}
     pd.DataFrame([eilute]).to_csv("results/kmeans/A3_atskaita.csv", index=False)
     print("\nAtskaitos rezultatas (originali erdvė):")
@@ -345,35 +221,14 @@ def EksperimentasA3(X, klases):
         q1j, q3j = np.percentile(dj, [25, 75])
         atsiskyrele[zymes == j] = dj > q3j + 3 * (q3j - q1j)
 
-    # profiliai: dydis, siluetas, sudėtis, atsiskyrėliai, iškraipytos eilutės, medianos originaliais vienetais
-    s = silhouette_samples(X, zymes)
+    # profiliai: dydis, atsiskyrėliai, medianos originaliais vienetais
     profiliai = pozymiai.groupby(zymes).median()
     profiliai.insert(0, "tasku_sk", np.bincount(zymes))
-    profiliai.insert(1, "siluetas", pd.Series(s).groupby(zymes).mean())
-    profiliai.insert(2, "atsiskyreliai", pd.Series(atsiskyrele).groupby(zymes).sum())
-    profiliai.insert(3, "iskraipytos", pd.Series(iskraipyta).groupby(zymes).sum())
-    sudetis = pd.crosstab(zymes, klases)
-    profiliai = pd.concat([profiliai.iloc[:, :4], sudetis, profiliai.iloc[:, 4:]], axis=1)
+    profiliai.insert(1, "atsiskyreliai", pd.Series(atsiskyrele).groupby(zymes).sum())
     profiliai.index.name = "klasteris"
     profiliai.to_csv("results/kmeans/A3_profiliai.csv")
     print("\nKlasterių profiliai (medianos originaliais vienetais):\n", profiliai.round(3).T)
-    print(f"\nAtsiskyrėlių iš viso: {atsiskyrele.sum()}, iš jų iškraipytų eilučių: {(atsiskyrele & iskraipyta).sum()}")
-
-    # centrų grafikas: kiekvieno klasterio centras RobustScaler vienetais (0 = visų duomenų mediana)
-    centrai = pd.DataFrame(km.cluster_centers_, columns=pozymiai.columns)
-    fig, ax = plt.subplots(figsize=(12, 4.5))
-    plotis = 0.8 / GALUTINIS_K
-    for j in range(GALUTINIS_K):
-        ax.bar(np.arange(len(centrai.columns)) + j * plotis, centrai.iloc[j], width=plotis,
-               color=plt.cm.tab10(j), label=f"klasteris {j} ({np.sum(zymes == j)} t.)")
-    ax.axhline(0, color="black", linewidth=0.8)
-    ax.set_xticks(np.arange(len(centrai.columns)) + 0.4 - plotis / 2, centrai.columns, rotation=20)
-    ax.set_ylabel("Centras (mediana = 0, vienetas = IQR)")
-    ax.set_title("k-means klasterių centrai: kuo klasteriai skiriasi")
-    ax.legend()
-    fig.tight_layout()
-    fig.savefig("results/kmeans/figs/A3_centrai.png", dpi=150)
-    plt.close(fig)
+    print(f"\nAtsiskyrėlių iš viso: {atsiskyrele.sum()}")
 
     return zymes, atsiskyrele
 
@@ -408,21 +263,18 @@ def EksperimentasB1(X):
     for pavadinimas in ERDVES:
         print("Skaičiuojama erdvė:", pavadinimas)
         erdves[pavadinimas] = sumazinti(X, pavadinimas, SEKLA)
-    pca = PCA().fit(X)
-    print("PCA paaiškinta dispersija (kaupiamoji):", np.cumsum(pca.explained_variance_ratio_).round(3))
     np.savez(ERDVIU_FAILAS, **erdves)
     return erdves
 
 
 # 6-7 ŽINGSNIAI: k-means kiekvienoje erdvėje ir palyginimas su atskaita
-def EksperimentasB2(erdves, X, klases, atskaita):
+def EksperimentasB2(erdves, atskaita):
     # Eksperimento tikslas - suklasterizuoti kiekvieną erdvę ir palyginti su originalios erdvės rezultatu.
     # k kiekvienoje erdvėje parenkamas IŠ NAUJO (5 skaidrė) - silueto maksimumu, kaip A1.
     # Kad atskirtume "pasikeitė k" nuo "pasikeitė grupės", kiekvienai erdvei skaičiuojame dvi eilutes:
     #   k parinktas iš naujo  ir  k = atskaitos k
     # Matai:
     #   vidiniai SAVO erdvėje (UMAP juos dirbtinai padidina - nelyginti su kitomis erdvėmis!)
-    #   + siluetas tų pačių žymių ORIGINALIOJE erdvėje (sąžiningas palyginimas)
     #   išoriniai (ARI, NMI, Jaccard) - lyginant su atskaita (k-means originalioje erdvėje)
     #   sutampančių taškų skaičius (10 skaidrė) - po klasterių numerių suderinimo
     rezultatai, kreives, zymes_atskaitos_k, sutampa = [], [], {}, {}
@@ -448,19 +300,14 @@ def EksperimentasB2(erdves, X, klases, atskaita):
                 parametrai = "n_neighbors=15, min_dist=0; " + parametrai
             eilute = {"erdve": pavadinimas, "algoritmas": "k-means", "k_budas": budas, "parametrai": parametrai,
                       "k": k, **vidiniai_matai(Y, zymes),
-                      "silhouette_orig": silhouette_score(X, zymes),
                       "ARI": adjusted_rand_score(atskaita, zymes),
                       "NMI": normalized_mutual_info_score(atskaita, zymes),
                       "Jaccard": poru_jaccard(atskaita, zymes),
                       "sutampa_tasku": int(np.sum(zymes == atskaita)) if budas == "= atskaitos" else np.nan,
-                      "ARI_klases": adjusted_rand_score(klases, zymes),
-                      "NMI_klases": normalized_mutual_info_score(klases, zymes),
                       "data": date.today().isoformat()}
             rezultatai.append(eilute)
-            print(f"\n{pavadinimas}, k {budas} = {k}: silhouette {eilute['silhouette']:.3f} "
-                  f"(orig. erdvėje {eilute['silhouette_orig']:.3f}), ARI su atskaita {eilute['ARI']:.3f}, "
-                  f"NMI {eilute['NMI']:.3f}, Jaccard {eilute['Jaccard']:.3f}")
-            print(pd.crosstab(zymes, klases, rownames=["klasteris"], colnames=["klasė"]))
+            print(f"\n{pavadinimas}, k {budas} = {k}: silhouette {eilute['silhouette']:.3f}, "
+                  f"ARI su atskaita {eilute['ARI']:.3f}, NMI {eilute['NMI']:.3f}, Jaccard {eilute['Jaccard']:.3f}")
 
     rezultatai = pd.DataFrame(rezultatai)
     rezultatai.to_csv("results/kmeans/B2_rezultatai.csv", index=False)
@@ -495,8 +342,8 @@ def EksperimentasB2(erdves, X, klases, atskaita):
     return rezultatai, zymes_atskaitos_k
 
 
-def klasteriu_grafikai(erdves, zymes_atskaitos_k, klases):
-    # 2x3 tinklelis (19 skaidrė): 5 erdvės + tikros klasės palyginimui.
+def klasteriu_grafikai(erdves, zymes_atskaitos_k):
+    # 2x3 tinklelis (19 skaidrė): 5 erdvės, paskutinis langelis tuščias.
     # Aukštesnės dimensijos erdvės piešiamos savo 2D "sesers" koordinatėse.
     piesimo_erdve = {"Originali": "PCA 2D", "PCA 2D": "PCA 2D", "PCA 4D": "PCA 2D",
                      "UMAP 2D": "UMAP 2D", "UMAP 5D": "UMAP 2D"}
@@ -508,14 +355,7 @@ def klasteriu_grafikai(erdves, zymes_atskaitos_k, klases):
         ax.set_title(f"{pavadinimas} (piešta {piesimo_erdve[pavadinimas]})")
         ax.set_xticks([])
         ax.set_yticks([])
-    Y2 = erdves["UMAP 2D"]
-    for j, klase in enumerate(sorted(set(klases))):
-        ax = asys[-1]
-        ax.scatter(Y2[klases == klase, 0], Y2[klases == klase, 1], s=4, color=plt.cm.Set1(j), label=klase)
-    asys[-1].set_title("Tikros klasės (UMAP 2D)")
-    asys[-1].legend(markerscale=4)
-    asys[-1].set_xticks([])
-    asys[-1].set_yticks([])
+    asys[-1].axis("off")
     fig.suptitle(f"k-means (k={GALUTINIS_K}) skirtingose erdvėse; spalvos suderintos su originalios erdvės klasteriais")
     fig.tight_layout()
     fig.savefig("results/kmeans/figs/B2_klasteriai.png", dpi=150)
@@ -524,6 +364,16 @@ def klasteriu_grafikai(erdves, zymes_atskaitos_k, klases):
 
 # 8 ŽINGSNIS: stabilumas (13-15 skaidrės)
 IMCIU_SK = 20  # N = 20 imčių, random_state = 0..19
+LYGIAGRETUS_DARBAI = -1  # kiek procesų naudoti C1 (-1 = visi branduoliai)
+
+
+def imties_klasterizavimas(pozymiai, pavadinimas, seed):
+    # viena stabilumo imtis; atskira funkcija, kad imtis būtų galima skaičiuoti lygiagrečiai
+    imtis = pozymiai.sample(frac=0.8, random_state=seed)
+    Xs = RobustScaler().fit_transform(imtis)  # mastelis - pagal IMTĮ
+    Y = sumazinti(Xs, pavadinimas, seed)
+    zymes = KMeans(n_clusters=GALUTINIS_K, n_init=N_INIT, random_state=seed).fit_predict(Y)
+    return pd.Series(zymes, index=imtis.index), {"erdve": pavadinimas, "seed": seed, **vidiniai_matai(Y, zymes)}
 
 
 def EksperimentasC1(pozymiai):
@@ -535,14 +385,10 @@ def EksperimentasC1(pozymiai):
     poros, vidiniai = [], []
     for pavadinimas in ERDVES:
         print(f"\nStabilumas: {pavadinimas}")
-        imciu_zymes = []
-        for seed in range(IMCIU_SK):
-            imtis = pozymiai.sample(frac=0.8, random_state=seed)
-            Xs = RobustScaler().fit_transform(imtis)  # mastelis - pagal IMTĮ
-            Y = sumazinti(Xs, pavadinimas, seed)
-            zymes = KMeans(n_clusters=GALUTINIS_K, n_init=N_INIT, random_state=seed).fit_predict(Y)
-            imciu_zymes.append(pd.Series(zymes, index=imtis.index))
-            vidiniai.append({"erdve": pavadinimas, "seed": seed, **vidiniai_matai(Y, zymes)})
+        imtys = Parallel(n_jobs=LYGIAGRETUS_DARBAI)(
+            delayed(imties_klasterizavimas)(pozymiai, pavadinimas, seed) for seed in range(IMCIU_SK))
+        imciu_zymes = [zymes for zymes, _ in imtys]  # tvarka išlieka: seed = 0..19
+        vidiniai += [matai for _, matai in imtys]
 
         for i, j in combinations(range(IMCIU_SK), 2):
             bendri = imciu_zymes[i].index.intersection(imciu_zymes[j].index)
@@ -602,13 +448,13 @@ def eksperimentu_lentele(rezultatai, stabilumas):
     return lentele
 
 
-k_lentele, siulymai = EksperimentasA1(X, klases)
-EksperimentasA2(X, klases)
-atskaita, atsiskyreles = EksperimentasA3(X, klases)
+k_lentele, siulymai = EksperimentasA1(X)
+EksperimentasA2(X)
+atskaita, atsiskyreles = EksperimentasA3(X)
 
 erdves = EksperimentasB1(X)
-rezultatai, zymes_atskaitos_k = EksperimentasB2(erdves, X, klases, atskaita)
-klasteriu_grafikai(erdves, zymes_atskaitos_k, klases)
+rezultatai, zymes_atskaitos_k = EksperimentasB2(erdves, atskaita)
+klasteriu_grafikai(erdves, zymes_atskaitos_k)
 
 stabilumas = EksperimentasC1(pozymiai)
 eksperimentu_lentele(rezultatai, stabilumas)
