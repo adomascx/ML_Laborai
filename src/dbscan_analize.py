@@ -8,7 +8,6 @@ from sklearn.preprocessing import RobustScaler
 from sklearn.metrics import (silhouette_score, silhouette_samples, calinski_harabasz_score,
                              davies_bouldin_score, adjusted_rand_score, normalized_mutual_info_score)
 from sklearn.decomposition import PCA
-from sklearn.manifold import MDS
 from scipy.optimize import linear_sum_assignment  # klasterių numerių suderinimui tarp dviejų rezultatų
 import umap
 from itertools import combinations  # visos imčių poros stabilumo palyginimui
@@ -267,17 +266,18 @@ def EksperimentasA5(df, pozymiai, klases, zymes):
 
 
 # 6 ŽINGSNIS: dimensijos mažinimas
+# 18 skaidrė: savo geriausias metodas (UMAP) + PCA kaip globali atskaita.
 # kiekvienam metodui: 2D (vizualizacijai) + geriausia 2 laboratorinio dimensija
-#   PCA 4D, MDS 4D (classical_mds pradžia) - pagal PCA_analize.py ir MDS_analize.py
+#   PCA 4D - pagal PCA_analize.py
 #   UMAP 5D (n_neighbors=15, min_dist=0.0) - pagal umap_analize.py
-# t-SNE bus pridėtas, kai grupė jį užbaigs
+# tos pačios erdvės kaip kmeans_analize.py, kad DBSCAN ir k-means rezultatus būtų galima palyginti
 SEKLA = 0  # fiksuota sėkla, kad rezultatai būtų atkartojami
 ERDVIU_FAILAS = "results/dbscan/erdves.npz"
 
 
 def EksperimentasB1(X):
     # Visos sumažintos erdvės skaičiuojamos iš TOS PAČIOS paruoštos matricos X (užduoties 5 skaidrė).
-    # MDS užtrunka ~1 min, todėl erdvės išsaugomos faile ir kitą kartą tiesiog nuskaitomos.
+    # UMAP lėtas, todėl erdvės išsaugomos faile ir kitą kartą tiesiog nuskaitomos.
     # (jei pakeisite paruošimą ar parametrus - ištrinkite erdves.npz!)
     if os.path.exists(ERDVIU_FAILAS):
         print("\nErdvės nuskaitomos iš", ERDVIU_FAILAS)
@@ -286,11 +286,8 @@ def EksperimentasB1(X):
     erdves = {"Originali": X}
     for d in [2, 4]:
         erdves[f"PCA {d}D"] = PCA(n_components=d).fit_transform(X)
-    for d in [2, 4]:
-        print(f"Skaičiuojamas MDS {d}D...")
-        erdves[f"MDS {d}D"] = MDS(n_components=d, metric_mds=True, metric="euclidean",
-                                  init="classical_mds", n_init=1, random_state=SEKLA).fit_transform(X)
     for d in [2, 5]:
+        print(f"Skaičiuojamas UMAP {d}D...")
         erdves[f"UMAP {d}D"] = umap.UMAP(n_neighbors=15, min_dist=0.0, n_components=d,
                                          random_state=SEKLA, n_jobs=1).fit_transform(X)
 
