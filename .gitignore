@@ -11,8 +11,12 @@ venv/
 uv-cache/
 
 # Generated outputs
-results/*/
+python/results/*
+results/*
 
 # misc Markdown files
 *.md
 !README.md
+
+# lecturer's provided docs (for easier reference)
+*.pdf
