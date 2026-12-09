@@ -321,7 +321,8 @@ def EksperimentasB2(erdves, X, klases, atskaita):
     # Parametrai kiekvienoje erdvėje parenkami IŠ NAUJO (atstumų skalė kiekvienoje erdvėje skirtinga):
     #   tas pats tinklelis kaip A3 (min_samples x eps daugiklis aplink kelio tašką),
     #   ir ta pati taisyklė pasirinkimui (BE tikrų klasių): triukšmas <= 10 %, bent 2 klasteriai,
-    #   iš jų - didžiausias silhouette. Originalioje erdvėje ši taisyklė parenka tą patį (8, x1.0).
+    #   iš jų - didžiausias silhouette. Originalioje erdvėje taisyklė parenka (16, x0.75), ne atskaitos (8, x1.0):
+    #   skirtumas tik tas, kad iškraipytos eilutės tampa triukšmu, o ne mažais klasteriais (ARI su atskaita 0.89).
 
     rezultatai = []
     galutines_zymes = {}
@@ -393,10 +394,10 @@ def EksperimentasB2(erdves, X, klases, atskaita):
 def klasteriu_grafikai(erdves, galutines_zymes):
     # vienas paveikslas su visomis erdvėmis (kaip užduoties 18 skaidrė), triukšmas - pilki taškai
     # aukštesnės dimensijos erdvės piešiamos savo 2D "sesers" koordinatėse:
-    #   Originali ir PCA 4D -> PCA 2D, MDS 4D -> MDS 2D, UMAP 5D -> UMAP 2D
+    #   Originali ir PCA 4D -> PCA 2D, UMAP 5D -> UMAP 2D
     piesimo_erdve = {"Originali": "PCA 2D", "PCA 2D": "PCA 2D", "PCA 4D": "PCA 2D",
-                     "MDS 2D": "MDS 2D", "MDS 4D": "MDS 2D", "UMAP 2D": "UMAP 2D", "UMAP 5D": "UMAP 2D"}
-    fig, asys = plt.subplots(2, 4, figsize=(20, 9))
+                     "UMAP 2D": "UMAP 2D", "UMAP 5D": "UMAP 2D"}
+    fig, asys = plt.subplots(2, 3, figsize=(15, 9))
     asys = asys.flatten()
     for ax, (pavadinimas, zymes) in zip(asys, galutines_zymes.items()):
         Y2 = erdves[piesimo_erdve[pavadinimas]]
