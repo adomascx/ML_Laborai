@@ -4,36 +4,32 @@ Duomenų tyrybos ir mašininio mokymosi 2-as laboratorinis darbas, naudojant "UC
 
 ## Komandos nariai
 
-- Marijus Kuprys
-- Dominykas Pronskus
-- Adomas Lukoševičius
+- Marijus Kuprys - *DBSCAN*
+- Adomas Lukoševičius - *k-means*
+
+Pagal dėstytojos nurodymus, darbas daromas dviese, atsisakant vieno metodo (*hierarchical*)
 
 ## Projekto Struktūra
 
 - [3 Laboratorinis Darbas](#3-laboratorinis-darbas)
   - [Komandos nariai](#komandos-nariai)
   - [Projekto Struktūra](#projekto-struktūra)
-  - [Pradiniai duomenys - DRY BEAN A20–A23 STUDENTAMS](#pradiniai-duomenys---dry-bean-a20a23-studentams)
+  - [Pradiniai duomenys - DRY BEAN A21](#pradiniai-duomenys---dry-bean-a21)
     - [Bendras duomenų aibės aprašas](#bendras-duomenų-aibės-aprašas)
     - [Požymiai](#požymiai)
 
-## Pradiniai duomenys - DRY BEAN A20–A23 STUDENTAMS
-
-<!-- TBD ar cia dalis dokumentacijos turi but, ar tsg mums info -->
+## Pradiniai duomenys - DRY BEAN A21
 
 Duomenys parengti iš dėstytojos duoto UCI Dry Bean aibės poaibio.
 
 ### Bendras duomenų aibės aprašas
 
-Duomenys gauti iš realių sausų pupelių vaizdų.
- Viena eilutė atitinka vieną pupelės grūdą.
- Vaizdai buvo segmentuoti, o iš pupelės formos ir dydžio apskaičiuota 16 skaitinių morfologinių požymių.
+Duomenys gauti iš realių sausų pupelių vaizdų. Viena eilutė atitinka vieną pupelės grūdą. Vaizdai buvo segmentuoti, o iš pupelės formos ir dydžio apskaičiuota 16 skaitinių morfologinių požymių.
 
 **Originali UCI aibė:** <https://archive.ics.uci.edu/dataset/602/dry>
 **DOI:** <https://doi.org/10.24432/C50S4B>
 
-Originalioje aibėje yra 13 611 objektų ir 7 pupelių veislės. Originali UCI aibė neturi praleistų reikšmių;
-Duomenys yra parengti duomenų kokybės ir pirminio apdorojimo analizei.
+Originalioje aibėje yra 13 611 objektų ir 7 pupelių veislės. Originali UCI aibė neturi praleistų reikšmių; Duomenys yra parengti duomenų kokybės ir pirminio apdorojimo analizei.
 
 ### Požymiai
 
@@ -54,7 +50,3 @@ Duomenys yra parengti duomenų kokybės ir pirminio apdorojimo analizei.
 - **`ShapeFactor3`** – Formos deskriptorius 3. (be mato)
 - **`ShapeFactor4`** – Formos deskriptorius 4. (be mato)
 - **`class`** – pupelių veislė.
-
-Prieš analizę būtina patikrinti požymių tipus, trūkstamas reikšmes, dublikatus, logines reikšmių ribas, išskirtis ir požymių tarpusavio ryšius.
-Aptikta statistinė išskirtis nėra automatiškai šalinama.
-

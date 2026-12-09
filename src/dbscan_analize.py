@@ -4,6 +4,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from sklearn.neighbors import NearestNeighbors  # artimiausių kaimynų paieškai (kelio metodui)
 from sklearn.cluster import DBSCAN
+from sklearn.preprocessing import RobustScaler
 from sklearn.metrics import (silhouette_score, silhouette_samples, calinski_harabasz_score,
                              davies_bouldin_score, adjusted_rand_score, normalized_mutual_info_score)
 from sklearn.decomposition import PCA
@@ -43,9 +44,9 @@ for i, pirmas in enumerate(stulpeliai):
 
 pozymiai = pozymiai.drop(columns=koreliuoti)
 
-# standartizavimas: (reikšmė - vidurkis) / standartinis nuokrypis, ta pati formulė kaip umap_analize.py
-# .to_numpy paverčia lentelę paprastu skaičių masyvu
-X = ((pozymiai - pozymiai.mean()) / pozymiai.std()).to_numpy()
+# mastelio suvienodinimas: RobustScaler -> (reikšmė - mediana) / IQR (užduoties 5 skaidrė: kai išskirčių daug).
+# Duomenyse ~24 % eilučių turi bent vieną IQR išskirtį; mediana ir IQR į jas beveik nereaguoja.
+X = RobustScaler().fit_transform(pozymiai)
 
 print("Objektų skaičius:", X.shape[0])
 print("Pašalinti požymiai:", koreliuoti)
@@ -445,7 +446,7 @@ def kelio_eps(Y, min_samples):
 def EksperimentasC1(pozymiai, rezultatai):
     # Eksperimento tikslas - patikrinti, ar klasteriai išlieka tie patys, kai duomenys šiek tiek keičiasi.
     # Kiekvienai imčiai (seed = 0..N-1) VISKAS daroma iš naujo (15 skaidrė):
-    #   80 % eilučių -> standartizavimas pagal imtį -> dimensijos mažinimas -> eps kelio metodu -> DBSCAN
+    #   80 % eilučių -> RobustScaler pagal imtį -> dimensijos mažinimas -> eps kelio metodu -> DBSCAN
     # (jei dimensiją sumažintume vieną kartą visiems duomenims, stabilumas būtų pervertintas)
     # min_samples ir eps daugiklis - tie patys, kuriuos B2 parinko kiekvienai erdvei.
     # Požymių rinkinys (8 požymiai) fiksuotas - koreliuotų požymių šalinimas nekartojamas.
@@ -462,7 +463,7 @@ def EksperimentasC1(pozymiai, rezultatai):
         imciu_zymes = []  # kiekvienai imčiai: pd.Series, indeksas - originalus eilutės numeris df
         for seed in range(IMCIU_SK):
             imtis = pozymiai.sample(frac=0.8, random_state=seed)
-            Xs = ((imtis - imtis.mean()) / imtis.std()).to_numpy()  # standartizuojama pagal IMTĮ
+            Xs = RobustScaler().fit_transform(imtis)  # mastelis - pagal IMTĮ
             Y = sumazinti(Xs, pavadinimas, seed)
             eps = kelio_eps(Y, min_samples) * daugiklis
             zymes = DBSCAN(eps=eps, min_samples=min_samples).fit_predict(Y)
