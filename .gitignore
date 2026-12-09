@@ -12,7 +12,11 @@ uv-cache/
 
 # Generated outputs
 python/results/*
+results/*
 
 # misc Markdown files
 *.md
 !README.md
+
+# lecturer's provided docs (for easier reference)
+*.pdf
