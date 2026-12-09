@@ -580,6 +580,40 @@ def EksperimentasD1(erdves, pozymiai, klases, iskraipyta, zymes):
     plt.close(fig)
 
 
+# 10 ŽINGSNIS: eksperimentų lentelė (užduoties 16 skaidrė)
+def EksperimentasE1(rezultatai, stabilumas):
+    # Eksperimento tikslas - surinkti visus galutinius DBSCAN rezultatus į vieną lentelę grupės žurnalui.
+    # Stulpeliai - kaip 16 skaidrėje, plius tai, ką skaidrė prašo užfiksuoti: paruošimą, random_state, datą.
+    # Pirma eilutė - atskaita (A4), toliau - kiekviena erdvė iš B2 su stabilumu iš C1.
+    # ARI ir NMI skaičiuojami lyginant su atskaita (tikros klasės ataskaitoje - tik papildomai).
+    paruosimas = "Spearman |r|>0.9 šalinimas (8 požymiai), RobustScaler"
+    atskaita = pd.read_csv("results/dbscan/A4_atskaita.csv").iloc[0]
+
+    eilutes = [{"Erdvė": "Originali (atskaita)", "Algoritmas": "DBSCAN", "Parametrai": atskaita["parametrai"],
+                "k": atskaita["k"], "Triukšmas": atskaita["triuksmas"], "Silhouette": atskaita["silhouette"],
+                "CH": atskaita["CH"], "DB": atskaita["DB"], "ARI": "atskaita", "NMI": "atskaita",
+                "Stabilumas (ARI vid. ± SN)": "-"}]
+    for _, r in rezultatai.iterrows():
+        vidurkis = stabilumas.loc[r["erdve"], ("ARI", "mean")]
+        sn = stabilumas.loc[r["erdve"], ("ARI", "std")]
+        parametrai = r["parametrai"]
+        if r["erdve"].startswith("UMAP"):
+            parametrai = "n_neighbors=15, min_dist=0; " + parametrai
+        eilutes.append({"Erdvė": r["erdve"], "Algoritmas": "DBSCAN", "Parametrai": parametrai,
+                        "k": r["k"], "Triukšmas": r["triuksmas"], "Silhouette": r["silhouette"],
+                        "CH": r["CH"], "DB": r["DB"], "ARI": round(r["ARI"], 3), "NMI": round(r["NMI"], 3),
+                        "Stabilumas (ARI vid. ± SN)": f"{vidurkis:.3f} ± {sn:.3f}"})
+
+    lentele = pd.DataFrame(eilutes)
+    lentele["Paruošimas"] = paruosimas
+    lentele["random_state"] = SEKLA
+    lentele["Data"] = date.today().isoformat()
+    lentele[["Triukšmas", "Silhouette", "CH", "DB"]] = lentele[["Triukšmas", "Silhouette", "CH", "DB"]].astype(float).round(3)
+    print("\nEksperimentų lentelė (16 skaidrė):")
+    print(lentele.drop(columns=["Paruošimas", "random_state", "Data"]).to_string(index=False))
+    lentele.to_csv("results/dbscan/E1_eksperimentu_lentele.csv", index=False, encoding="utf-8-sig")
+
+
 parametrai = EksperimentasA1(X)
 EksperimentasA2(X, klases, parametrai)
 EksperimentasA3(X, klases, parametrai)
@@ -590,6 +624,8 @@ erdves = EksperimentasB1(X)
 rezultatai, galutines_zymes = EksperimentasB2(erdves, X, klases, atskaita)
 klasteriu_grafikai(erdves, galutines_zymes)
 
-EksperimentasC1(pozymiai, rezultatai)
+stabilumas = EksperimentasC1(pozymiai, rezultatai)
 
 EksperimentasD1(erdves, pozymiai, klases, iskraipyta, galutines_zymes["UMAP 5D"])
+
+EksperimentasE1(rezultatai, stabilumas)
