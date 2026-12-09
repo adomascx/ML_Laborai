@@ -524,14 +524,72 @@ def EksperimentasC1(pozymiai, rezultatai):
     return suvestine
 
 
+# 9 ŽINGSNIS (UMAP 5D): klasterių profiliai ir BARBUNYA / CALI skirtumai
+def EksperimentasD1(erdves, pozymiai, klases, iskraipyta, zymes):
+    # Eksperimento tikslas - apibūdinti UMAP 5D klasterius (užduoties 8 punktas) ir paaiškinti,
+    # kodėl BARBUNYA ir CALI lieka viename klasteryje.
+    # zymes - B2 parinktas UMAP 5D rezultatas.
+
+    # 1) kiekvieno klasterio sudėtis: dydis, klasės, iškraipytos eilutės
+    sudetis = pd.crosstab(zymes, klases, rownames=["klasteris"], colnames=["klasė"])
+    sudetis["iskraipytu"] = pd.Series(iskraipyta).groupby(zymes).sum()
+    print("\nUMAP 5D klasterių sudėtis:")
+    print(sudetis)
+
+    # 2) profiliai: medianos ORIGINALIAIS vienetais
+    profiliai = pozymiai.groupby(zymes).median()
+    profiliai.insert(0, "tasku_sk", pd.Series(zymes).value_counts().sort_index().to_numpy())
+    profiliai.index.name = "klasteris"
+    print("\nUMAP 5D klasterių medianos (originalūs vienetai):")
+    print(profiliai.round(3).T)
+    sudetis.join(profiliai).to_csv("results/dbscan/D1_profiliai.csv")
+
+    # 3) didžiausias klasteris = BARBUNYA + CALI. Kuo jos skiriasi jo viduje?
+    #    skirtumas = |mediana(BARBUNYA) - mediana(CALI)| / IQR (viso klasterio)
+    #    -> kiek "tipinių pločių" viena klasė pasislinkusi nuo kitos (> 1 - aiškus skirtumas)
+    didziausias = pd.Series(zymes[zymes != -1]).value_counts().idxmax()
+    viduje = zymes == didziausias
+    grupe = pozymiai[viduje]
+    grupes_klases = klases[viduje]
+    iqr = grupe.quantile(0.75) - grupe.quantile(0.25)
+    mediana_b = grupe[grupes_klases == "BARBUNYA"].median()
+    mediana_c = grupe[grupes_klases == "CALI"].median()
+    skirtumai = pd.DataFrame({"BARBUNYA": mediana_b, "CALI": mediana_c,
+                              "skirtumas_IQR": (mediana_b - mediana_c).abs() / iqr}).sort_values("skirtumas_IQR",
+                                                                                                 ascending=False)
+    print(f"\nKlasteris {didziausias} ({viduje.sum()} taškų): BARBUNYA vs CALI medianos")
+    print(skirtumai.round(3))
+    skirtumai.to_csv("results/dbscan/D1_barbunya_cali.csv")
+
+    # paveikslas: kairėje - skirtumai IQR vienetais, dešinėje - didysis klasteris UMAP 2D koordinatėse pagal TIKRAS klases
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
+    ax1.barh(skirtumai.index[::-1], skirtumai["skirtumas_IQR"][::-1])
+    ax1.axvline(1, color="grey", linestyle="--")
+    ax1.set_xlabel("|mediana BARBUNYA - mediana CALI| / IQR")
+    ax1.set_title(f"Kuo skiriasi BARBUNYA ir CALI klasteryje {didziausias}")
+    Y2 = erdves["UMAP 2D"][viduje]
+    for klase, spalva in [("CALI", "tab:blue"), ("BARBUNYA", "tab:orange")]:
+        rodyti = grupes_klases == klase
+        ax2.scatter(Y2[rodyti, 0], Y2[rodyti, 1], s=4, c=spalva, label=klase)
+    ax2.legend()
+    ax2.set_xticks([])
+    ax2.set_yticks([])
+    ax2.set_title(f"Klasteris {didziausias} UMAP 2D erdvėje, spalva - tikra klasė")
+    fig.tight_layout()
+    fig.savefig("results/dbscan/figs/D1_barbunya_cali.png", dpi=150)
+    plt.close(fig)
+
+
 parametrai = EksperimentasA1(X)
 EksperimentasA2(X, klases, parametrai)
 EksperimentasA3(X, klases, parametrai)
 atskaita = EksperimentasA4(X, klases, parametrai)
-EksperimentasA5(df, pozymiai, klases, atskaita)
+iskraipyta = EksperimentasA5(df, pozymiai, klases, atskaita)
 
 erdves = EksperimentasB1(X)
 rezultatai, galutines_zymes = EksperimentasB2(erdves, X, klases, atskaita)
 klasteriu_grafikai(erdves, galutines_zymes)
 
 EksperimentasC1(pozymiai, rezultatai)
+
+EksperimentasD1(erdves, pozymiai, klases, iskraipyta, galutines_zymes["UMAP 5D"])
