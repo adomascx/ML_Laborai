@@ -4,7 +4,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from sklearn.neighbors import NearestNeighbors  # artimiausių kaimynų paieškai (kelio metodui)
 from sklearn.cluster import DBSCAN
-from sklearn.preprocessing import RobustScaler
+from sklearn.preprocessing import RobustScaler, StandardScaler
 from sklearn.metrics import (silhouette_score, silhouette_samples, calinski_harabasz_score,
                              davies_bouldin_score, adjusted_rand_score, normalized_mutual_info_score)
 from sklearn.decomposition import PCA
@@ -614,6 +614,72 @@ def EksperimentasE1(rezultatai, stabilumas):
     lentele.to_csv("results/dbscan/E1_eksperimentu_lentele.csv", index=False, encoding="utf-8-sig")
 
 
+# 11 ŽINGSNIS: mastelio palyginimas - RobustScaler ir standartizavimas (z reikšmės)
+def EksperimentasF1(pozymiai, klases):
+    # Eksperimento tikslas - patikrinti, kiek DBSCAN rezultatas priklauso nuo mastelio suvienodinimo.
+    # Sąžiningas palyginimas: tos pačios 20 imčių (80 %) abiem masteliams, o parametrai KIEKVIENOJE imtyje
+    # parenkami ta pačia B2 taisykle (triukšmas <= 10 %, bent 2 klasteriai, didžiausias siluetas).
+    # Tikros klasės naudojamos tik rezultatui įvertinti, ne parametrams parinkti.
+    klases = pd.Series(klases, index=pozymiai.index)
+    eilutes, zymes_imtyse = [], {}
+    for mastelis, skale in [("RobustScaler", RobustScaler()), ("Z reikšmės", StandardScaler())]:
+        for seed in range(IMCIU_SK):
+            imtis = pozymiai.sample(frac=0.8, random_state=seed)
+            Xs = skale.fit_transform(imtis)
+            kl = klases.loc[imtis.index].to_numpy()
+            for erdve in ["Originali", "PCA 4D", "UMAP 2D", "UMAP 5D"]:
+                Y = sumazinti(Xs, erdve, seed)
+                geriausias = None
+                for min_samples in MIN_SAMPLES:
+                    eps_kelio = kelio_eps(Y, min_samples)
+                    for daugiklis in EPS_DAUGIKLIAI:
+                        zymes = DBSCAN(eps=eps_kelio * daugiklis, min_samples=min_samples).fit_predict(Y)
+                        yra = zymes != -1
+                        if (~yra).mean() > 0.10 or len(set(zymes[yra])) < 2:
+                            continue
+                        sil = silhouette_score(Y[yra], zymes[yra])
+                        if geriausias is None or sil > geriausias["siluetas"]:
+                            geriausias = {"siluetas": sil, "zymes": zymes, "min_samples": min_samples,
+                                          "daugiklis": daugiklis}
+                if geriausias is None:  # nė vienas variantas netenkina taisyklės
+                    eilutes.append({"mastelis": mastelis, "erdve": erdve, "seed": seed})
+                    continue
+                zymes = geriausias["zymes"]
+                zymes_imtyse[(mastelis, erdve, seed)] = pd.Series(zymes, index=imtis.index)
+                # ar BARBUNYA ir CALI dauguma pateko į skirtingus klasterius?
+                klasteris = {v: pd.Series(zymes[(kl == v) & (zymes != -1)]).mode()[0] for v in ["BARBUNYA", "CALI"]}
+                eilutes.append({"mastelis": mastelis, "erdve": erdve, "seed": seed, "k": len(set(zymes) - {-1}),
+                                "triuksmas": (zymes == -1).mean(), "min_samples": geriausias["min_samples"],
+                                "daugiklis": geriausias["daugiklis"],
+                                "ARI_klases": adjusted_rand_score(kl, zymes),
+                                "NMI_klases": normalized_mutual_info_score(kl, zymes),
+                                "atskirtos": klasteris["BARBUNYA"] != klasteris["CALI"]})
+    imtys = pd.DataFrame(eilutes)
+    imtys.to_csv("results/dbscan/F1_imtys.csv", index=False)
+
+    # stabilumas: ARI tarp visų imčių porų (tik bendri objektai)
+    poros = []
+    for (mastelis, erdve), _ in imtys.groupby(["mastelis", "erdve"]):
+        seklos = [s for s in range(IMCIU_SK) if (mastelis, erdve, s) in zymes_imtyse]
+        for a, b in combinations(seklos, 2):
+            za, zb = zymes_imtyse[(mastelis, erdve, a)], zymes_imtyse[(mastelis, erdve, b)]
+            bendri = za.index.intersection(zb.index)
+            poros.append({"mastelis": mastelis, "erdve": erdve, "ARI": adjusted_rand_score(za[bendri], zb[bendri])})
+    poros = pd.DataFrame(poros)
+
+    grupes = ["mastelis", "erdve"]
+    suvestine = imtys.groupby(grupes).agg(tinkamu=("k", "count"), ARI_klases=("ARI_klases", "mean"),
+                                          ARI_klases_sn=("ARI_klases", "std"), NMI_klases=("NMI_klases", "mean"),
+                                          k=("k", "mean"), triuksmas=("triuksmas", "mean"),
+                                          atskirtos=("atskirtos", "sum"))
+    suvestine["stabilumas"] = poros.groupby(grupes)["ARI"].mean()
+    suvestine["stabilumas_sn"] = poros.groupby(grupes)["ARI"].std()
+    suvestine.to_csv("results/dbscan/F1_suvestine.csv")
+    print("\nMastelio palyginimas (20 imčių):")
+    print(suvestine.astype(float).round(3).to_string())
+    return suvestine
+
+
 parametrai = EksperimentasA1(X)
 EksperimentasA2(X, klases, parametrai)
 EksperimentasA3(X, klases, parametrai)
@@ -629,3 +695,5 @@ stabilumas = EksperimentasC1(pozymiai, rezultatai)
 EksperimentasD1(erdves, pozymiai, klases, iskraipyta, galutines_zymes["UMAP 5D"])
 
 EksperimentasE1(rezultatai, stabilumas)
+
+EksperimentasF1(pozymiai, klases)
