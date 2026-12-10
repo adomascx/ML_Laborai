@@ -322,7 +322,7 @@ def EksperimentasB2(erdves, X, klases, atskaita):
     #   tas pats tinklelis kaip A3 (min_samples x eps daugiklis aplink kelio tašką),
     #   ir ta pati taisyklė pasirinkimui (BE tikrų klasių): triukšmas <= 10 %, bent 2 klasteriai,
     #   iš jų - didžiausias silhouette. Originalioje erdvėje taisyklė parenka (16, x0.75), ne atskaitos (8, x1.0):
-    #   skirtumas tik tas, kad iškraipytos eilutės tampa triukšmu, o ne mažais klasteriais (ARI su atskaita 0.89).
+    #   triukšmo daugiau (320 vietoj 128 taškų), maži iškraipytų eilučių klasteriai irgi tampa triukšmu (ARI 0.89).
 
     rezultatai = []
     galutines_zymes = {}
