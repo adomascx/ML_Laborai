@@ -19,7 +19,8 @@ pd.set_option("display.max_columns", 30)
 
 SEKLA = 0  # fiksuota sėkla (random_state), kad rezultatai būtų atkartojami
 K_REIKSMES = list(range(2, 11))  # tiriami klasterių skaičiai
-N_INIT = 10  # kiek kartų k-means paleidžiamas su skirtingais pradiniais centrais (paliekamas geriausias)
+N_INIT = 50  # kiek kartų k-means paleidžiamas su skirtingais pradiniais centrais (paliekamas geriausias);
+#   su 10 kai kurios stabilumo imtys (seed 3, 14) įstrigdavo blogesniame lokaliame minimume (didesnė inercija)
 
 # 1 ŽINGSNIS: duomenų nuskaitymas ir paruošimas (užduoties 5 skaidrė)
 
@@ -177,6 +178,18 @@ def EksperimentasA2(X):
     matai.to_csv("results/kmeans/A2_matai.csv", index=False)
     print("\nAtstumo matų palyginimas (k =", GALUTINIS_K, "):\n", matai.round(3).to_string(index=False))
 
+    # kosinusinio varianto eilutė eksperimentų lentelei (4 skaidrė: kiekvienas bandymas fiksuojamas);
+    # vidiniai matai - erdvėje, kurioje klasterizuota (normuotos eilutės), išoriniai - lyginant su euklidiniu
+    z = zymes_k["kosinusinis"]
+    kosinusine_eilute = {"erdve": "Originali", "algoritmas": "k-means", "k_budas": "atstumo matas",
+                         "parametrai": f"k={GALUTINIS_K}, kosinusinis (eilutės normuotos), k-means++, "
+                                       f"n_init={N_INIT}, random_state={SEKLA}",
+                         "k": GALUTINIS_K, **vidiniai_matai(normalize(X), z),
+                         "ARI": adjusted_rand_score(atskaita, z),
+                         "NMI": normalized_mutual_info_score(atskaita, z),
+                         "Jaccard": poru_jaccard(atskaita, z),
+                         "data": date.today().isoformat()}
+
     # klasteriai su abiem matais PCA 2D projekcijoje (spalvos suderintos su euklidiniu)
     Y2 = PCA(n_components=2).fit_transform(X)
     fig, asys = plt.subplots(1, 2, figsize=(11, 4.5))
@@ -191,7 +204,7 @@ def EksperimentasA2(X):
     fig.savefig("results/kmeans/figs/A2_matai_klasteriai.png", dpi=150)
     plt.close(fig)
 
-    return matai
+    return matai, kosinusine_eilute
 
 
 # 4 ŽINGSNIS: atskaitos rezultatas ir klasterių interpretacija (užduoties 6 ir 8 punktai, 10 skaidrė)
@@ -441,7 +454,7 @@ def eksperimentu_lentele(rezultatai, stabilumas):
     lentele["stabilumas_ARI"] = [stab[e] if b == "= atskaitos" else "-"
                                  for e, b in zip(lentele["erdve"], lentele["k_budas"])]
     # pasikartojančios eilutės (kai iš naujo parinktas k = atskaitos k) - paliekame vieną
-    lentele = lentele.sort_values("k_budas").drop_duplicates(subset=["erdve", "k"], keep="first")
+    lentele = lentele.sort_values("k_budas").drop_duplicates(subset=["erdve", "k", "parametrai"], keep="first")
     lentele = lentele.set_index("erdve").loc[ERDVES].reset_index()
     lentele.to_csv("results/kmeans/eksperimentu_lentele.csv", index=False)
     print("\nEksperimentų lentelė:\n", lentele.round(3).to_string(index=False))
@@ -449,7 +462,7 @@ def eksperimentu_lentele(rezultatai, stabilumas):
 
 
 k_lentele, siulymai = EksperimentasA1(X)
-EksperimentasA2(X)
+matai, kosinusine_eilute = EksperimentasA2(X)
 atskaita, atsiskyreles = EksperimentasA3(X)
 
 erdves = EksperimentasB1(X)
@@ -457,4 +470,4 @@ rezultatai, zymes_atskaitos_k = EksperimentasB2(erdves, atskaita)
 klasteriu_grafikai(erdves, zymes_atskaitos_k)
 
 stabilumas = EksperimentasC1(pozymiai)
-eksperimentu_lentele(rezultatai, stabilumas)
+eksperimentu_lentele(pd.concat([rezultatai, pd.DataFrame([kosinusine_eilute])], ignore_index=True), stabilumas)

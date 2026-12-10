@@ -14,9 +14,16 @@ uv-cache/
 python/results/*
 results/*
 
+# various planning docs
+docs/
+
+# docs moved, but earlier files may still be present
+
 # misc Markdown files
 *.md
 !README.md
 
 # lecturer's provided docs (for easier reference)
 *.pdf
+
+
