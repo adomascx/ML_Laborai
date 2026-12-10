@@ -2,6 +2,7 @@ import os
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+import matplotlib.patheffects as efektai  # juodam skaičių kontūrui heatmap'uose
 from sklearn.neighbors import NearestNeighbors  # artimiausių kaimynų paieškai (kelio metodui)
 from sklearn.cluster import DBSCAN
 from sklearn.preprocessing import RobustScaler, StandardScaler
@@ -184,7 +185,8 @@ def EksperimentasA3(X, klases, parametrai):
                     tekstas = f"{reiksme:.0f}"
                 else:
                     tekstas = f"{reiksme:.2f}"
-                ax.text(j, i, tekstas, ha="center", va="center", color="white")
+                ax.text(j, i, tekstas, ha="center", va="center", color="white", fontsize=18, fontweight="bold",
+                        path_effects=[efektai.withStroke(linewidth=2, foreground="black")])
     fig.suptitle("DBSCAN parametrų jautrumas (originali erdvė)")
     fig.tight_layout()
     fig.savefig("results/dbscan/figs/A3_jautrumas.png", dpi=150)
