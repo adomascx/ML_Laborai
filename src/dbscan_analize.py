@@ -43,8 +43,8 @@ for i, pirmas in enumerate(stulpeliai):
 
 pozymiai = pozymiai.drop(columns=koreliuoti)
 
-# mastelio suvienodinimas: RobustScaler -> (reikšmė - mediana) / IQR (užduoties 5 skaidrė: kai išskirčių daug).
-# Duomenyse ~24 % eilučių turi bent vieną IQR išskirtį; mediana ir IQR į jas beveik nereaguoja.
+# mastelio suvienodinimas: RobustScaler -> (reikšmė - mediana) / IQR (rekomenduoja užduoties 5 skaidrė).
+# Pagal 7.5*IQR taisyklę (2 laboratorinis) išskirčių 125 eilutės (3.6 %); mediana ir IQR į jas beveik nereaguoja.
 X = RobustScaler().fit_transform(pozymiai)
 
 print("Objektų skaičius:", X.shape[0])

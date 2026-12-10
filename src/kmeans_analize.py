@@ -44,12 +44,14 @@ for i, pirmas in enumerate(stulpeliai):
             koreliuoti.append(antras)
 pozymiai = pozymiai.drop(columns=koreliuoti)
 
-# išskirtys pagal IQR taisyklę: reikšmė už [Q1 - 1.5*IQR; Q3 + 1.5*IQR]
+# išskirtys pagal IQR taisyklę: reikšmė už [Q1 - 7.5*IQR; Q3 + 7.5*IQR] (tas pats daugiklis kaip 2 laboratoriniame;
+# su 1.5*IQR išskirtimis būtų laikomos visos BOMBAY pupelės vien dėl to, kad jos stambios)
 q1, q3 = pozymiai.quantile(0.25), pozymiai.quantile(0.75)
-isskirtys = (pozymiai < q1 - 1.5 * (q3 - q1)) | (pozymiai > q3 + 1.5 * (q3 - q1))
+isskirtys = (pozymiai < q1 - 7.5 * (q3 - q1)) | (pozymiai > q3 + 7.5 * (q3 - q1))
 
 # mastelio suvienodinimas: RobustScaler -> (reikšmė - mediana) / IQR.
-# Išskirčių daug (žr. išvestį), o mediana ir IQR į jas beveik nereaguoja (vidurkis ir st. nuokrypis - reaguoja).
+# Taip rekomenduoja užduoties 5 skaidrė: išskirčių nedaug (žr. išvestį), bet jos labai nutolusios,
+# o mediana ir IQR į jas beveik nereaguoja (vidurkis ir st. nuokrypis - reaguoja).
 # Išskirčių NEšaliname: 2 laboratorinis parodė, kad jų šalinimas struktūros nekeičia, o k-means jas parodys pats.
 X = RobustScaler().fit_transform(pozymiai)
 
