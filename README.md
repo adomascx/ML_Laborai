@@ -28,8 +28,8 @@ Reikia Python 3.14+ ir [uv](https://docs.astral.sh/uv/). Komandos vykdomos iš p
 
 ```bash
 uv sync
-uv run src/knn_analize.py
 uv run src/decisiontree-analize.py
+uv run src/knn_analize.py
 ```
 
 Pradiniai duomenys yra `A21.csv`, rezultatai saugomi `results/` aplanke.
@@ -63,12 +63,12 @@ Originalioje aibėje yra 13 611 objektų, 7 pupelių veislės ir nėra praleist�
 
 ### Klasės
 
-| Klasė | Objektų | Dalis | Be dublikatų |
-|---|---:|---:|---:|
-| CALI | 1 646 | 46,9 % | 1 630 |
-| BARBUNYA | 1 335 | 38,0 % | 1 322 |
-| BOMBAY | 528 | 15,0 % | 522 |
-| **Iš viso** | **3 509** | | **3 474** |
+| Klasė       |   Objektų |  Dalis | Be dublikatų |
+| ----------- | --------: | -----: | -----------: |
+| CALI        |     1 646 | 46,9 % |        1 630 |
+| BARBUNYA    |     1 335 | 38,0 % |        1 322 |
+| BOMBAY      |       528 | 15,0 % |          522 |
+| **Iš viso** | **3 509** |        |    **3 474** |
 
 Aibė nesubalansuota: didžiausios ir mažiausios klasės santykis yra apie 3,1, todėl vien bendro tikslumo nepakanka.
 
