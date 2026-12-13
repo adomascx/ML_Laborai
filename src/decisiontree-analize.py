@@ -6,6 +6,9 @@ from sklearn.impute import SimpleImputer
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.model_selection import cross_validate, GridSearchCV
 import matplotlib.pyplot as plt
+from sklearn.base import clone
+from sklearn.metrics import (accuracy_score, f1_score, balanced_accuracy_score,
+                             precision_recall_fscore_support, confusion_matrix, ConfusionMatrixDisplay)
 from bendri import gauti_duomenis, SEKLA
 
 os.makedirs("results/medis/figs/", exist_ok=True)
@@ -113,4 +116,55 @@ ax.set_title("Sprendimų medis: persimokymas didinant gylį (min_samples_leaf=1,
 ax.legend()
 fig.tight_layout()
 fig.savefig("results/medis/figs/B2_gylis.png", dpi=150)
+plt.close(fig)
+
+
+# 4 ŽINGSNIS: galutinis modelis ir jo įvertinimas testavimo imtyje
+# Parinkus parametrus, visa grandinė (mediana + medis) iš naujo išmokoma su VISA mokymo imtimi
+# (mediana perskaičiuojama iš visų 2779 mokymo objektų), o tada vieną kartą įvertinama testavimo imtyje.
+# Testavimo imtis iki šiol nebuvo naudota. Pradinis medis įvertinamas taip pat - tik palyginimui, ne pasirinkimui.
+KLASES = ["BARBUNYA", "BOMBAY", "CALI"]
+galutinis = clone(pradinis).set_params(
+    decisiontreeclassifier__max_depth=None if pasirinktas["max_depth"] == "None" else int(pasirinktas["max_depth"]),
+    decisiontreeclassifier__min_samples_leaf=int(pasirinktas["min_samples_leaf"]),
+    decisiontreeclassifier__criterion=pasirinktas["criterion"])
+
+modeliai = {"pradinis": clone(pradinis).fit(X_mokymas, y_mokymas),
+            "parinktas": galutinis.fit(X_mokymas, y_mokymas)}
+
+bendri_rodikliai = []
+for pavadinimas, modelis in modeliai.items():
+    prognozes = modelis.predict(X_testas)
+    bendri_rodikliai.append({"modelis": pavadinimas,
+                             "gylis": modelis[-1].get_depth(), "lapai": modelis[-1].get_n_leaves(),
+                             "macro_F1": f1_score(y_testas, prognozes, average="macro"),
+                             "balansuotas_tikslumas": balanced_accuracy_score(y_testas, prognozes),
+                             "tikslumas": accuracy_score(y_testas, prognozes)})
+bendri_rodikliai = pd.DataFrame(bendri_rodikliai)
+bendri_rodikliai.to_csv("results/medis/C1_testavimas.csv", index=False)
+print("\nTestavimo imtis (695 objektai):")
+print(bendri_rodikliai.round(3).to_string(index=False))
+
+# kiekvienos klasės rodikliai galutiniam modeliui
+prognozes = galutinis.predict(X_testas)
+preciziskumas, jautrumas, f1, kiekis = precision_recall_fscore_support(y_testas, prognozes, labels=KLASES)
+klasiu_rodikliai = pd.DataFrame({"klase": KLASES, "preciziskumas": preciziskumas, "jautrumas": jautrumas,
+                                 "F1": f1, "objektu_sk": kiekis})
+klasiu_rodikliai.to_csv("results/medis/C1_klasiu_rodikliai.csv", index=False)
+print("\nParinkto medžio rodikliai pagal klasę:")
+print(klasiu_rodikliai.round(3).to_string(index=False))
+
+# klaidų matrica: eilutės - tikra klasė, stulpeliai - prognozuota
+matrica = confusion_matrix(y_testas, prognozes, labels=KLASES)
+pd.DataFrame(matrica, index=KLASES, columns=KLASES).to_csv("results/medis/C1_klaidu_matrica.csv")
+print("\nKlaidų matrica (eilutės - tikra klasė, stulpeliai - prognozė):")
+print(pd.DataFrame(matrica, index=KLASES, columns=KLASES).to_string())
+
+fig, ax = plt.subplots(figsize=(5, 4.5))
+ConfusionMatrixDisplay(matrica, display_labels=KLASES).plot(ax=ax, cmap="Blues", colorbar=False)
+ax.set_xlabel("Prognozuota klasė")
+ax.set_ylabel("Tikra klasė")
+ax.set_title("Medžio klaidų matrica (testavimo imtis)")
+fig.tight_layout()
+fig.savefig("results/medis/figs/C1_klaidu_matrica.png", dpi=150)
 plt.close(fig)
