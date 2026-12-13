@@ -8,7 +8,8 @@ from sklearn.model_selection import cross_validate, GridSearchCV
 import matplotlib.pyplot as plt
 from sklearn.base import clone
 from sklearn.metrics import (accuracy_score, f1_score, balanced_accuracy_score,
-                             precision_recall_fscore_support, confusion_matrix, ConfusionMatrixDisplay)
+                             precision_recall_fscore_support, confusion_matrix, ConfusionMatrixDisplay,
+                             roc_curve, precision_recall_curve, auc)
 from bendri import gauti_duomenis, SEKLA
 
 os.makedirs("results/medis/figs/", exist_ok=True)
@@ -168,3 +169,45 @@ ax.set_title("Medžio klaidų matrica (testavimo imtis)")
 fig.tight_layout()
 fig.savefig("results/medis/figs/C1_klaidu_matrica.png", dpi=150)
 plt.close(fig)
+
+
+# 5 ŽINGSNIS: ROC ir PR kreivės testavimo imtyje, ROC-AUC ir PR-AUC
+# Medis kiekvienam objektui grąžina klasių tikimybes: lapo, į kurį patenka objektas, klasių dalis mokymo imtyje.
+# Daugiaklasiu atveju kiekviena klasė vertinama "viena prieš likusias": ta klasė - teigiama, kitos dvi - neigiamos.
+# Keičiant slenkstį nuo 1 iki 0 gaunami taškai:
+#   ROC: (FPR, TPR) - klaidingų aliarmų dalis prieš jautrumą; AUC 0.5 - atsitiktinis spėjimas, 1 - tobulas
+#   PR: (jautrumas, preciziškumas) - jautresnė retai klasei, nes nenaudoja teisingai atmestų neigiamų objektų
+# Abu plotai skaičiuojami trapecijų metodu (auc). Medis turi mažai skirtingų tikimybių (tiek, kiek lapų),
+# todėl kreivės laiptuotos, o ne glotnios.
+kreiviu_rodikliai = []
+fig, (ax_roc, ax_pr) = plt.subplots(1, 2, figsize=(11, 4.5))
+for pavadinimas, modelis in modeliai.items():
+    tikimybes = modelis.predict_proba(X_testas)
+    for i, klase in enumerate(modelis.classes_):
+        teigiama = (y_testas == klase).to_numpy()  # True - šios klasės objektai
+        fpr, tpr, _ = roc_curve(teigiama, tikimybes[:, i])
+        preciziskumas, jautrumas, _ = precision_recall_curve(teigiama, tikimybes[:, i])
+        kreiviu_rodikliai.append({"modelis": pavadinimas, "klase": klase, "ROC_AUC": auc(fpr, tpr),
+                                  "PR_AUC": auc(jautrumas, preciziskumas), "klases_dalis": teigiama.mean()})
+        if pavadinimas == "parinktas":  # grafike - tik galutinis modelis
+            ax_roc.plot(fpr, tpr, label=f"{klase} (AUC {auc(fpr, tpr):.3f})")
+            ax_pr.plot(jautrumas, preciziskumas, label=f"{klase} (AUC {auc(jautrumas, preciziskumas):.3f})")
+
+ax_roc.plot([0, 1], [0, 1], color="grey", linestyle="--", label="atsitiktinis (0.5)")
+ax_roc.set_xlabel("FPR (1 - specifiškumas)")
+ax_roc.set_ylabel("TPR (jautrumas)")
+ax_roc.set_title("ROC kreivės (viena klasė prieš likusias)")
+ax_roc.legend(loc="lower right")
+ax_pr.set_xlabel("Jautrumas")
+ax_pr.set_ylabel("Preciziškumas")
+ax_pr.set_title("PR kreivės (viena klasė prieš likusias)")
+ax_pr.legend(loc="lower left")
+fig.suptitle("Parinktas sprendimų medis, testavimo imtis")
+fig.tight_layout()
+fig.savefig("results/medis/figs/C2_ROC_PR.png", dpi=150)
+plt.close(fig)
+
+kreiviu_rodikliai = pd.DataFrame(kreiviu_rodikliai)
+kreiviu_rodikliai.to_csv("results/medis/C2_ROC_PR.csv", index=False)
+print("\nROC-AUC ir PR-AUC (trapecijų metodas), testavimo imtis:")
+print(kreiviu_rodikliai.round(3).to_string(index=False))
