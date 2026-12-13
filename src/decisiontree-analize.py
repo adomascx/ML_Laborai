@@ -3,7 +3,8 @@ import os
 import pandas as pd
 from sklearn.pipeline import make_pipeline
 from sklearn.impute import SimpleImputer
-from sklearn.tree import DecisionTreeClassifier
+from sklearn.tree import DecisionTreeClassifier, plot_tree, export_text
+from sklearn.inspection import permutation_importance
 from sklearn.model_selection import cross_validate, GridSearchCV
 import matplotlib.pyplot as plt
 from sklearn.base import clone
@@ -301,3 +302,48 @@ ax.legend(fontsize=8, markerscale=1.5)
 fig.tight_layout()
 fig.savefig("results/medis/figs/C3_klaidos.png", dpi=150)
 plt.close(fig)
+
+
+# 7 ŽINGSNIS: medžio interpretacija - požymių svarba ir medžio struktūra
+# Dvi požymių svarbos rūšys:
+#   - priemaišų (Gini) mažinimo svarba: kiek kiekvienas požymis iš viso sumažino mazgų priemaišą mokant medį.
+#     Apskaičiuojama iš mokymo imties; koreliuotų požymių atveju medis pasirenka vieną, kiti gauna ~0
+#   - permutacinė svarba: testavimo imtyje vieno požymio reikšmės atsitiktinai sumaišomos (ryšys su klase
+#     sugriaunamas) ir žiūrima, kiek nukrenta macro-F1. Kartojama 30 kartų, pateikiamas vidurkis ± SN.
+#     Matuoja, kiek modelis TIKRAI remiasi požymiu naujuose duomenyse
+gini_svarba = pd.Series(medis.feature_importances_, index=X_testas.columns)
+permutacija = permutation_importance(galutinis, X_testas, y_testas, scoring="f1_macro",
+                                     n_repeats=30, random_state=SEKLA)
+svarba = pd.DataFrame({"gini_svarba": gini_svarba,
+                       "permutacine_svarba": permutacija.importances_mean,
+                       "permutacine_SN": permutacija.importances_std}).sort_values("gini_svarba", ascending=False)
+svarba.to_csv("results/medis/C4_pozymiu_svarba.csv", index_label="pozymis")
+print("\nPožymių svarba (parinktas medis):")
+print(svarba.round(4).to_string())
+print(f"Medis naudoja {(gini_svarba > 0).sum()} iš {len(gini_svarba)} požymių")
+
+fig, (ax_g, ax_p) = plt.subplots(1, 2, figsize=(11, 5), sharey=True)
+eiliskumas = svarba.index[::-1]  # svarbiausias viršuje
+ax_g.barh(eiliskumas, svarba.loc[eiliskumas, "gini_svarba"], color="tab:blue")
+ax_g.set_xlabel("Priemaišos sumažėjimas (dalis)")
+ax_g.set_title("Gini svarba (mokymo imtis)")
+ax_p.barh(eiliskumas, svarba.loc[eiliskumas, "permutacine_svarba"],
+          xerr=svarba.loc[eiliskumas, "permutacine_SN"], color="tab:orange")
+ax_p.set_xlabel("macro-F1 sumažėjimas")
+ax_p.set_title("Permutacinė svarba (testavimo imtis, 30 kart.)")
+fig.suptitle("Parinkto sprendimų medžio požymių svarba")
+fig.tight_layout()
+fig.savefig("results/medis/figs/C4_pozymiu_svarba.png", dpi=150)
+plt.close(fig)
+
+# medžio struktūra: visas medis (gylis 6, 31 lapas) į skaidrę netelpa, todėl piešiami 3 viršutiniai lygiai.
+# Pilnas medis įrašomas tekstu
+fig, ax = plt.subplots(figsize=(16, 7))
+plot_tree(medis, max_depth=2, feature_names=list(X_testas.columns), class_names=list(medis.classes_),
+          filled=True, impurity=False, proportion=True, rounded=True, fontsize=8, ax=ax)
+ax.set_title("Parinkto sprendimų medžio viršutiniai 3 lygiai (value - klasių dalys mazge)")
+fig.tight_layout()
+fig.savefig("results/medis/figs/C4_medis.png", dpi=150)
+plt.close(fig)
+with open("results/medis/C4_medis.txt", "w", encoding="utf-8") as f:
+    f.write(export_text(medis, feature_names=list(X_testas.columns), show_weights=True))
