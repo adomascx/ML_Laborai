@@ -211,3 +211,93 @@ kreiviu_rodikliai = pd.DataFrame(kreiviu_rodikliai)
 kreiviu_rodikliai.to_csv("results/medis/C2_ROC_PR.csv", index=False)
 print("\nROC-AUC ir PR-AUC (trapecijų metodas), testavimo imtis:")
 print(kreiviu_rodikliai.round(3).to_string(index=False))
+
+
+# 6 ŽINGSNIS: klaidų analizė - klaidingai klasifikuoti testavimo objektai
+# Kiekvienam klaidingam objektui apskaičiuojama:
+#   - tikimybė, kurią medis skyrė prognozuotai ir tikrajai klasei (kiek medis buvo "tikras" klysdamas)
+#   - atstumas iki tikrosios ir prognozuotos klasės centro mokymo imtyje (standartizuotais požymiais, kad
+#     dideli Area skaičiai neužgožtų kitų). Jei objektas arčiau prognozuotos klasės - jis tikrai panašus į ją,
+#     t. y. klasės persidengia ir klaida neišvengiama bet kuriam modeliui
+#   - ar objektas turėjo praleistų reikšmių (pildytų mediana)
+#   - sprendimo kelias: kokius klausimus medis uždavė ir į kurią pusę objektas nukrypo
+medis = galutinis[-1]
+X_testas_pildytas = pd.DataFrame(galutinis[0].transform(X_testas), index=X_testas.index, columns=X_testas.columns)
+tikimybes = pd.DataFrame(galutinis.predict_proba(X_testas), index=X_testas.index, columns=medis.classes_)
+
+# klasių centrai ir sklaida mokymo imtyje (pildyta ta pačia mediana)
+X_mokymas_pildytas = pd.DataFrame(galutinis[0].transform(X_mokymas), index=X_mokymas.index, columns=X_mokymas.columns)
+vidurkis, sklaida = X_mokymas_pildytas.mean(), X_mokymas_pildytas.std()
+centrai = ((X_mokymas_pildytas - vidurkis) / sklaida).groupby(y_mokymas).mean()
+Z_testas = (X_testas_pildytas - vidurkis) / sklaida
+
+klaidos = pd.DataFrame({"tikra": y_testas, "prognoze": prognozes}, index=X_testas.index)
+klaidos = klaidos[klaidos["tikra"] != klaidos["prognoze"]].copy()
+for objekto_id, eil in klaidos.iterrows():
+    klaidos.loc[objekto_id, "p_prognozes"] = tikimybes.loc[objekto_id, eil["prognoze"]]
+    klaidos.loc[objekto_id, "p_tikros"] = tikimybes.loc[objekto_id, eil["tikra"]]
+    klaidos.loc[objekto_id, "atstumas_iki_tikros"] = ((Z_testas.loc[objekto_id] - centrai.loc[eil["tikra"]]) ** 2).sum() ** 0.5
+    klaidos.loc[objekto_id, "atstumas_iki_prognozes"] = ((Z_testas.loc[objekto_id] - centrai.loc[eil["prognoze"]]) ** 2).sum() ** 0.5
+    klaidos.loc[objekto_id, "lapo_objektu_sk"] = medis.tree_.n_node_samples[medis.apply(X_testas_pildytas.loc[[objekto_id]].to_numpy())[0]]
+klaidos["arciau_prognozes"] = klaidos["atstumas_iki_prognozes"] < klaidos["atstumas_iki_tikros"]
+klaidos["praleistos"] = X_testas.loc[klaidos.index].isna().any(axis=1)
+klaidos["lapo_objektu_sk"] = klaidos["lapo_objektu_sk"].astype(int)
+klaidos = klaidos.join(X_testas.loc[klaidos.index])
+klaidos.to_csv("results/medis/C3_klaidos.csv")
+
+print(f"\nKlaidingai klasifikuota: {len(klaidos)} iš {len(X_testas)}")
+print(klaidos.groupby(["tikra", "prognoze"]).agg(kiekis=("p_prognozes", "size"),
+                                                  vid_p_prognozes=("p_prognozes", "mean"),
+                                                  arciau_prognozes=("arciau_prognozes", "mean"),
+                                                  su_praleistomis=("praleistos", "sum")).round(2).to_string())
+
+# pavyzdžiai ataskaitai: kiekvienam klaidos tipui po 2 objektus, kuriems medis buvo labiausiai tikras
+pavyzdziai = klaidos.sort_values("p_prognozes", ascending=False).groupby(["tikra", "prognoze"]).head(2)
+pavyzdziai.to_csv("results/medis/C3_klaidu_pavyzdziai.csv")
+
+def sprendimo_kelias(objekto_id):
+    # medžio mazgai, per kuriuos objektas praėjo, ir kiekviename - požymis, slenkstis ir objekto reikšmė
+    x = X_testas_pildytas.loc[[objekto_id]].to_numpy()
+    eilute = []
+    for mazgas in medis.decision_path(x).indices[:-1]:  # paskutinis mazgas - lapas, jame klausimo nėra
+        pozymis = X_testas.columns[medis.tree_.feature[mazgas]]
+        slenkstis, reiksme = medis.tree_.threshold[mazgas], x[0, medis.tree_.feature[mazgas]]
+        zenklas = "<=" if reiksme <= slenkstis else ">"
+        eilute.append(f"{pozymis} {reiksme:.4g} {zenklas} {slenkstis:.4g}")
+    return " -> ".join(eilute)
+
+print("\nKlaidų pavyzdžiai (ID - eilutės numeris A21.csv faile):")
+for objekto_id, eil in pavyzdziai.iterrows():
+    print(f"\nID {objekto_id}: tikra {eil['tikra']}, prognozė {eil['prognoze']} "
+          f"(p = {eil['p_prognozes']:.2f}, tikrosios klasės p = {eil['p_tikros']:.2f}, lape {eil['lapo_objektu_sk']} obj.)")
+    print(f"  atstumas iki {eil['tikra']} centro {eil['atstumas_iki_tikros']:.2f}, iki {eil['prognoze']} "
+          f"centro {eil['atstumas_iki_prognozes']:.2f}; praleistos reikšmės: {'taip' if eil['praleistos'] else 'ne'}")
+    print(f"  Area {eil['Area']:.0f}, Perimeter {eil['Perimeter']:.1f}, MajorAxisLength {eil['MajorAxisLength']:.1f}, "
+          f"MinorAxisLength {eil['MinorAxisLength']:.1f}, AspectRation {eil['AspectRation']:.3f}, "
+          f"roundness {eil['roundness']:.3f}, Compactness {eil['Compactness']:.3f}")
+    print(f"  kelias: {sprendimo_kelias(objekto_id)}")
+
+# grafikas: mokymo imties BARBUNYA ir CALI dviejų svarbiausių medžio požymių erdvėje, ant viršaus - klaidos
+svarbiausi = pd.Series(medis.feature_importances_, index=X_testas.columns).nlargest(2).index.tolist()
+# klaidos spalva - tikrosios klasės spalva, žymeklio forma - prognozuota klasė
+SPALVOS = {"BARBUNYA": "tab:blue", "BOMBAY": "tab:orange", "CALI": "tab:green"}
+ZYMEKLIAI = {"BARBUNYA": "P", "BOMBAY": "*", "CALI": "X"}
+fig, ax = plt.subplots(figsize=(7, 5.5))
+for klase, spalva in SPALVOS.items():
+    taskai = X_mokymas_pildytas[y_mokymas == klase]
+    ax.scatter(taskai[svarbiausi[0]], taskai[svarbiausi[1]], s=6, alpha=0.25, color=spalva, label=f"{klase} (mokymas)")
+for (tikra, prognoze), grupe in klaidos.groupby(["tikra", "prognoze"]):
+    ax.scatter(X_testas_pildytas.loc[grupe.index, svarbiausi[0]], X_testas_pildytas.loc[grupe.index, svarbiausi[1]],
+               s=70 if prognoze == "BOMBAY" else 45, marker=ZYMEKLIAI[prognoze], color=SPALVOS[tikra],
+               edgecolor="black", linewidth=0.6, label=f"klaida: {tikra} -> {prognoze}")
+for objekto_id in pavyzdziai.index:
+    ax.annotate(str(objekto_id), (X_testas_pildytas.loc[objekto_id, svarbiausi[0]],
+                                  X_testas_pildytas.loc[objekto_id, svarbiausi[1]]), fontsize=8,
+                xytext=(4, 4), textcoords="offset points")
+ax.set_xlabel(svarbiausi[0])
+ax.set_ylabel(svarbiausi[1])
+ax.set_title("Klaidingai klasifikuoti testavimo objektai\n(dviejų svarbiausių medžio požymių erdvėje)")
+ax.legend(fontsize=8, markerscale=1.5)
+fig.tight_layout()
+fig.savefig("results/medis/figs/C3_klaidos.png", dpi=150)
+plt.close(fig)
