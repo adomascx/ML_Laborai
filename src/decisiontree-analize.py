@@ -347,3 +347,51 @@ fig.savefig("results/medis/figs/C4_medis.png", dpi=150)
 plt.close(fig)
 with open("results/medis/C4_medis.txt", "w", encoding="utf-8") as f:
     f.write(export_text(medis, feature_names=list(X_testas.columns), show_weights=True))
+
+
+# 8 ŽINGSNIS: suvestinė grupės palyginimui (užduoties 11 skaidrės lentelė)
+# Bendrame aplanke kiekvienas narys įrašo savo metodo eilutes tuo pačiu formatu:
+#   metodas | nustatymai | parametrai | CV vid. ± SD (macro-F1, balansuotas tikslumas) | testavimo rodikliai
+# Taip pat įrašomos testavimo prognozės pagal ID - pagal jas grupė gali palyginti, kuriuos objektus
+# klaidingai klasifikuoja abu metodai, o kuriuos - tik vienas.
+os.makedirs("results/palyginimas/", exist_ok=True)
+pradinio_cv = pradinio_lentele.set_index("matas")
+testo = bendri_rodikliai.set_index("modelis")
+suvestine = pd.DataFrame([
+    {"metodas": "Sprendimų medis", "nustatymai": "pradiniai",
+     "parametrai": "max_depth=None, min_samples_leaf=1, criterion=gini",
+     "CV_macro_F1_vid": pradinio_cv.loc["macro_F1", "validavimo_vid"],
+     "CV_macro_F1_SD": pradinio_cv.loc["macro_F1", "validavimo_SD"],
+     "CV_balansuotas_vid": pradinio_cv.loc["balansuotas_tikslumas", "validavimo_vid"],
+     "CV_balansuotas_SD": pradinio_cv.loc["balansuotas_tikslumas", "validavimo_SD"],
+     "test_macro_F1": testo.loc["pradinis", "macro_F1"],
+     "test_balansuotas": testo.loc["pradinis", "balansuotas_tikslumas"],
+     "test_tikslumas": testo.loc["pradinis", "tikslumas"]},
+    {"metodas": "Sprendimų medis", "nustatymai": "parinkti CV",
+     "parametrai": f"max_depth={pasirinktas['max_depth']}, min_samples_leaf={pasirinktas['min_samples_leaf']}, "
+                   f"criterion={pasirinktas['criterion']}",
+     "CV_macro_F1_vid": pasirinktas["macro_F1_vid"], "CV_macro_F1_SD": pasirinktas["macro_F1_SD"],
+     "CV_balansuotas_vid": pasirinktas["balansuotas_vid"], "CV_balansuotas_SD": pasirinktas["balansuotas_SD"],
+     "test_macro_F1": testo.loc["parinktas", "macro_F1"],
+     "test_balansuotas": testo.loc["parinktas", "balansuotas_tikslumas"],
+     "test_tikslumas": testo.loc["parinktas", "tikslumas"]}])
+suvestine.to_csv("results/palyginimas/medis_suvestine.csv", index=False)
+
+# kiekvienos klasės rodikliai ir AUC - atskira lentelė (užduotis prašo klasių rodiklius pateikti atskirai)
+klasiu_suvestine = klasiu_rodikliai.merge(
+    kreiviu_rodikliai[kreiviu_rodikliai["modelis"] == "parinktas"][["klase", "ROC_AUC", "PR_AUC"]], on="klase")
+klasiu_suvestine.insert(0, "metodas", "Sprendimų medis")
+klasiu_suvestine.to_csv("results/palyginimas/medis_klases.csv", index=False)
+
+# testavimo prognozės pagal ID (galutinis modelis)
+pd.DataFrame({"tikra": y_testas, "prognoze": prognozes}, index=X_testas.index).join(
+    tikimybes.add_prefix("p_")).to_csv("results/palyginimas/medis_prognozes.csv", index_label="ID")
+
+print("\nSuvestinė grupės palyginimui:")
+for _, eil in suvestine.iterrows():
+    print(f"{eil['metodas']} ({eil['nustatymai']}): {eil['parametrai']}\n"
+          f"  CV macro-F1 {eil['CV_macro_F1_vid']:.3f} ± {eil['CV_macro_F1_SD']:.3f}, "
+          f"balansuotas {eil['CV_balansuotas_vid']:.3f} ± {eil['CV_balansuotas_SD']:.3f} | "
+          f"testas: macro-F1 {eil['test_macro_F1']:.3f}, balansuotas {eil['test_balansuotas']:.3f}, "
+          f"tikslumas {eil['test_tikslumas']:.3f}")
+print(klasiu_suvestine.round(3).to_string(index=False))
