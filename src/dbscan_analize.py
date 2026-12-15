@@ -166,8 +166,8 @@ def EksperimentasA3(X, klases, parametrai):
     # heatmap'ai: eilutės - min_samples, stulpeliai - eps daugiklis, langelyje - mato reikšmė
     matai = {"klasteriu_sk": "Klasterių skaičius", "triuksmas": "Triukšmo dalis",
              "silhouette": "Silhouette (be triukšmo)", "ARI_klases": "ARI su klasėmis"}
-    fig, asys = plt.subplots(1, len(matai), figsize=(20, 4))
-    for ax, (stulpelis, pavadinimas) in zip(asys, matai.items()):
+    fig, asys = plt.subplots(2, 2, figsize=(12, 7.5))  # 2x2 - kad skaičiai būtų įskaitomi
+    for ax, (stulpelis, pavadinimas) in zip(asys.flatten(), matai.items()):
         tinklelis = lentele.pivot(index="min_samples", columns="daugiklis", values=stulpelis)
         ax.imshow(tinklelis.to_numpy(dtype=float), cmap="viridis", aspect="auto")
         ax.set_xticks(range(len(EPS_DAUGIKLIAI)), [f"x{d}" for d in EPS_DAUGIKLIAI])
