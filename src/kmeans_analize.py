@@ -4,7 +4,7 @@ from itertools import combinations  # visos imčių poros stabilumo palyginimui
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from sklearn.preprocessing import RobustScaler, normalize
+from sklearn.preprocessing import StandardScaler, normalize
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 from sklearn.metrics import (silhouette_score, calinski_harabasz_score,
@@ -49,11 +49,10 @@ pozymiai = pozymiai.drop(columns=koreliuoti)
 q1, q3 = pozymiai.quantile(0.25), pozymiai.quantile(0.75)
 isskirtys = (pozymiai < q1 - 7.5 * (q3 - q1)) | (pozymiai > q3 + 7.5 * (q3 - q1))
 
-# mastelio suvienodinimas: RobustScaler -> (reikšmė - mediana) / IQR.
-# Taip rekomenduoja užduoties 5 skaidrė: išskirčių nedaug (žr. išvestį), bet jos labai nutolusios,
-# o mediana ir IQR į jas beveik nereaguoja (vidurkis ir st. nuokrypis - reaguoja).
+# mastelio suvienodinimas: standartizavimas (z reikšmės) -> (reikšmė - vidurkis) / standartinis nuokrypis.
+# Pasirinkta pagal 1 laboratorinio darbo rezultatus (tas pats kaip DBSCAN analizėje, kad rezultatai būtų palyginami).
 # Išskirčių NEšaliname: 2 laboratorinis parodė, kad jų šalinimas struktūros nekeičia, o k-means jas parodys pats.
-X = RobustScaler().fit_transform(pozymiai)
+X = StandardScaler().fit_transform(pozymiai)
 
 # empyrinis k: žinomų pupelių veislių skaičius duomenyse (dalykinės srities žinios)
 EMPIRINIS_K = len(set(klases))
@@ -385,7 +384,7 @@ LYGIAGRETUS_DARBAI = -1  # kiek procesų naudoti C1 (-1 = visi branduoliai)
 def imties_klasterizavimas(pozymiai, pavadinimas, seed):
     # viena stabilumo imtis; atskira funkcija, kad imtis būtų galima skaičiuoti lygiagrečiai
     imtis = pozymiai.sample(frac=0.8, random_state=seed)
-    Xs = RobustScaler().fit_transform(imtis)  # mastelis - pagal IMTĮ
+    Xs = StandardScaler().fit_transform(imtis)  # mastelis - pagal IMTĮ
     Y = sumazinti(Xs, pavadinimas, seed)
     zymes = KMeans(n_clusters=GALUTINIS_K, n_init=N_INIT, random_state=seed).fit_predict(Y)
     return pd.Series(zymes, index=imtis.index), {"erdve": pavadinimas, "seed": seed, **vidiniai_matai(Y, zymes)}
@@ -393,7 +392,7 @@ def imties_klasterizavimas(pozymiai, pavadinimas, seed):
 
 def EksperimentasC1(pozymiai):
     # Kiekvienai imčiai VISKAS daroma iš naujo (15 skaidrė):
-    #   80 % eilučių -> RobustScaler pagal imtį -> dimensijos mažinimas -> k-means (k = GALUTINIS_K)
+    #   80 % eilučių -> standartizavimas pagal imtį -> dimensijos mažinimas -> k-means (k = GALUTINIS_K)
     # (jei dimensiją sumažintume vieną kartą visiems duomenims, stabilumas būtų pervertintas)
     # Požymių rinkinys fiksuotas. Palyginimas: visos N(N-1)/2 = 190 porų, TIK bendriems objektams (14 skaidrė),
     # objektai derinami pagal df indeksą, ne pagal eilės numerį imtyje.
