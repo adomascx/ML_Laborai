@@ -338,9 +338,9 @@ plt.close(fig)
 
 # medžio struktūra: visas medis (gylis 6, 31 lapas) į skaidrę netelpa, todėl piešiami 3 viršutiniai lygiai.
 # Pilnas medis įrašomas tekstu
-fig, ax = plt.subplots(figsize=(16, 7))
+fig, ax = plt.subplots(figsize=(11, 6))
 plot_tree(medis, max_depth=2, feature_names=list(X_testas.columns), class_names=list(medis.classes_),
-          filled=True, impurity=False, proportion=True, rounded=True, fontsize=8, ax=ax)
+          filled=True, impurity=False, proportion=True, rounded=True, fontsize=12, ax=ax)
 ax.set_title("Parinkto sprendimų medžio viršutiniai 3 lygiai (value - klasių dalys mazge)")
 fig.tight_layout()
 fig.savefig("results/medis/figs/C4_medis.png", dpi=150)
