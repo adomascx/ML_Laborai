@@ -44,9 +44,9 @@ for i, pirmas in enumerate(stulpeliai):
 
 pozymiai = pozymiai.drop(columns=koreliuoti)
 
-# mastelio suvienodinimas: RobustScaler -> (reikšmė - mediana) / IQR (rekomenduoja užduoties 5 skaidrė).
-# Pagal 7.5*IQR taisyklę (2 laboratorinis) išskirčių 125 eilutės (3.6 %); mediana ir IQR į jas beveik nereaguoja.
-X = RobustScaler().fit_transform(pozymiai)
+# mastelio suvienodinimas: standartizavimas (z reikšmės) -> (reikšmė - vidurkis) / standartinis nuokrypis.
+# Pasirinkta pagal 1 laboratorinio darbo rezultatus. Palyginimas su RobustScaler - EksperimentasF1.
+X = StandardScaler().fit_transform(pozymiai)
 
 print("Objektų skaičius:", X.shape[0])
 print("Pašalinti požymiai:", koreliuoti)
@@ -323,8 +323,7 @@ def EksperimentasB2(erdves, X, klases, atskaita):
     # Parametrai kiekvienoje erdvėje parenkami IŠ NAUJO (atstumų skalė kiekvienoje erdvėje skirtinga):
     #   tas pats tinklelis kaip A3 (min_samples x eps daugiklis aplink kelio tašką),
     #   ir ta pati taisyklė pasirinkimui (BE tikrų klasių): triukšmas <= 10 %, bent 2 klasteriai,
-    #   iš jų - didžiausias silhouette. Originalioje erdvėje taisyklė parenka (16, x0.75), ne atskaitos (8, x1.0):
-    #   triukšmo daugiau (320 vietoj 128 taškų), maži iškraipytų eilučių klasteriai irgi tampa triukšmu (ARI 0.89).
+    #   iš jų - didžiausias silhouette. Originalioje erdvėje taisyklė parenka tą patį derinį kaip atskaita (8, x1.0).
 
     rezultatai = []
     galutines_zymes = {}
@@ -446,7 +445,7 @@ def kelio_eps(Y, min_samples):
 def EksperimentasC1(pozymiai, rezultatai):
     # Eksperimento tikslas - patikrinti, ar klasteriai išlieka tie patys, kai duomenys šiek tiek keičiasi.
     # Kiekvienai imčiai (seed = 0..N-1) VISKAS daroma iš naujo (15 skaidrė):
-    #   80 % eilučių -> RobustScaler pagal imtį -> dimensijos mažinimas -> eps kelio metodu -> DBSCAN
+    #   80 % eilučių -> standartizavimas pagal imtį -> dimensijos mažinimas -> eps kelio metodu -> DBSCAN
     # (jei dimensiją sumažintume vieną kartą visiems duomenims, stabilumas būtų pervertintas)
     # min_samples ir eps daugiklis - tie patys, kuriuos B2 parinko kiekvienai erdvei.
     # Požymių rinkinys (8 požymiai) fiksuotas - koreliuotų požymių šalinimas nekartojamas.
@@ -463,7 +462,7 @@ def EksperimentasC1(pozymiai, rezultatai):
         imciu_zymes = []  # kiekvienai imčiai: pd.Series, indeksas - originalus eilutės numeris df
         for seed in range(IMCIU_SK):
             imtis = pozymiai.sample(frac=0.8, random_state=seed)
-            Xs = RobustScaler().fit_transform(imtis)  # mastelis - pagal IMTĮ
+            Xs = StandardScaler().fit_transform(imtis)  # mastelis - pagal IMTĮ
             Y = sumazinti(Xs, pavadinimas, seed)
             eps = kelio_eps(Y, min_samples) * daugiklis
             zymes = DBSCAN(eps=eps, min_samples=min_samples).fit_predict(Y)
@@ -529,7 +528,7 @@ def EksperimentasC1(pozymiai, rezultatai):
 # 9 ŽINGSNIS (UMAP 5D): klasterių profiliai ir BARBUNYA / CALI skirtumai
 def EksperimentasD1(erdves, pozymiai, klases, iskraipyta, zymes):
     # Eksperimento tikslas - apibūdinti UMAP 5D klasterius (užduoties 8 punktas) ir paaiškinti,
-    # kodėl BARBUNYA ir CALI lieka viename klasteryje.
+    # kuo skiriasi BARBUNYA ir CALI.
     # zymes - B2 parinktas UMAP 5D rezultatas.
 
     # 1) kiekvieno klasterio sudėtis: dydis, klasės, iškraipytos eilutės
@@ -546,11 +545,14 @@ def EksperimentasD1(erdves, pozymiai, klases, iskraipyta, zymes):
     print(profiliai.round(3).T)
     sudetis.join(profiliai).to_csv("results/dbscan/D1_profiliai.csv")
 
-    # 3) didžiausias klasteris = BARBUNYA + CALI. Kuo jos skiriasi jo viduje?
-    #    skirtumas = |mediana(BARBUNYA) - mediana(CALI)| / IQR (viso klasterio)
+    # 3) kuo skiriasi BARBUNYA ir CALI pupelės?
+    #    imame klasterius, į kuriuos pateko dauguma kiekvienos klasės pupelių (gali būti ir tas pats klasteris),
+    #    todėl iškraipytų eilučių klasteriai ir triukšmas į palyginimą nepatenka
+    #    skirtumas = |mediana(BARBUNYA) - mediana(CALI)| / IQR (visų palyginamų pupelių)
     #    -> kiek "tipinių pločių" viena klasė pasislinkusi nuo kitos (> 1 - aiškus skirtumas)
-    didziausias = pd.Series(zymes[zymes != -1]).value_counts().idxmax()
-    viduje = zymes == didziausias
+    pagrindiniai = sorted({int(pd.Series(zymes[(klases == k) & (zymes != -1)]).mode()[0]) for k in ["BARBUNYA", "CALI"]})
+    klasteriu_tekstas = " ir ".join(str(k) for k in pagrindiniai)
+    viduje = np.isin(zymes, pagrindiniai)
     grupe = pozymiai[viduje]
     grupes_klases = klases[viduje]
     iqr = grupe.quantile(0.75) - grupe.quantile(0.25)
@@ -559,7 +561,7 @@ def EksperimentasD1(erdves, pozymiai, klases, iskraipyta, zymes):
     skirtumai = pd.DataFrame({"BARBUNYA": mediana_b, "CALI": mediana_c,
                               "skirtumas_IQR": (mediana_b - mediana_c).abs() / iqr}).sort_values("skirtumas_IQR",
                                                                                                  ascending=False)
-    print(f"\nKlasteris {didziausias} ({viduje.sum()} taškų): BARBUNYA vs CALI medianos")
+    print(f"\nKlasteriai: {klasteriu_tekstas} ({viduje.sum()} taškų): BARBUNYA vs CALI medianos")
     print(skirtumai.round(3))
     skirtumai.to_csv("results/dbscan/D1_barbunya_cali.csv")
 
@@ -568,7 +570,7 @@ def EksperimentasD1(erdves, pozymiai, klases, iskraipyta, zymes):
     ax1.barh(skirtumai.index[::-1], skirtumai["skirtumas_IQR"][::-1])
     ax1.axvline(1, color="grey", linestyle="--")
     ax1.set_xlabel("|mediana BARBUNYA - mediana CALI| / IQR")
-    ax1.set_title(f"Kuo skiriasi BARBUNYA ir CALI klasteryje {didziausias}")
+    ax1.set_title(f"Kuo skiriasi BARBUNYA ir CALI (klasteriai: {klasteriu_tekstas})")
     Y2 = erdves["UMAP 2D"][viduje]
     for klase, spalva in [("CALI", "tab:blue"), ("BARBUNYA", "tab:orange")]:
         rodyti = grupes_klases == klase
@@ -576,7 +578,7 @@ def EksperimentasD1(erdves, pozymiai, klases, iskraipyta, zymes):
     ax2.legend()
     ax2.set_xticks([])
     ax2.set_yticks([])
-    ax2.set_title(f"Klasteris {didziausias} UMAP 2D erdvėje, spalva - tikra klasė")
+    ax2.set_title(f"Klasteriai {klasteriu_tekstas} UMAP 2D erdvėje, spalva - tikra klasė")
     fig.tight_layout()
     fig.savefig("results/dbscan/figs/D1_barbunya_cali.png", dpi=150)
     plt.close(fig)
@@ -588,7 +590,7 @@ def EksperimentasE1(rezultatai, stabilumas):
     # Stulpeliai - kaip 16 skaidrėje, plius tai, ką skaidrė prašo užfiksuoti: paruošimą, random_state, datą.
     # Pirma eilutė - atskaita (A4), toliau - kiekviena erdvė iš B2 su stabilumu iš C1.
     # ARI ir NMI skaičiuojami lyginant su atskaita (tikros klasės ataskaitoje - tik papildomai).
-    paruosimas = "Spearman |r|>0.9 šalinimas (8 požymiai), RobustScaler"
+    paruosimas = "Spearman |r|>0.9 šalinimas (8 požymiai), standartizavimas (z reikšmės)"
     atskaita = pd.read_csv("results/dbscan/A4_atskaita.csv").iloc[0]
 
     eilutes = [{"Erdvė": "Originali (atskaita)", "Algoritmas": "DBSCAN", "Parametrai": atskaita["parametrai"],
