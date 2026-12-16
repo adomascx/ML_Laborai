@@ -25,7 +25,7 @@ for erdve in erdves:
     Y = erdves[erdve]
     zymes[(erdve, "k-means")] = KMeans(n_clusters=3, n_init=50, random_state=0).fit_predict(Y)
 
-    ms = int(parametrai.loc[erdve, "min_samples"])
+    ms = int(parametrai.loc[erdve, "min_samples"]) # type: ignore
     atstumai, _ = NearestNeighbors(n_neighbors=ms).fit(Y).kneighbors(Y)
     atstumai = np.sort(atstumai[:, -1])
     x = np.linspace(0, 1, len(atstumai))
@@ -62,7 +62,7 @@ for raktas in zymes:
                       "sava": np.sum(busena == "sava"), "kita": np.sum(busena == "kita"),
                       "be_klasterio": np.sum(busena == "be klasterio"),
                       "sava_proc": np.mean(busena == "sava") * 100,
-                      "ARI_su_veislemis": adjusted_rand_score(veisles, z)})
+                      "ARI_su_veislemis": adjusted_rand_score(veisles, z)}) # type: ignore
     for v in VEISLES:
         b = busena[veisles == v]
         pagal_veisle.append({"erdve": erdve, "algoritmas": algoritmas, "veisle": v, "objektu": len(b),
@@ -73,7 +73,7 @@ for raktas in zymes:
                "vyrauja": klasterio_veisle.get(k, "triukšmas")}
         for v in VEISLES:
             eil[v] = lentele.loc[k, v]
-        eil["geometriskai_nesuderinamu"] = iskraipyta[z == k].sum()
+        eil["geometriskai_nesuderinamu"] = iskraipyta[z == k].sum() # type: ignore
         sudetis.append(eil)
 
 suvestine = pd.DataFrame(suvestine)
@@ -104,10 +104,10 @@ for n, algoritmas in enumerate(["k-means", "DBSCAN"]):
         plotis = d[b].values
         ax.barh(d["erdve"], plotis, left=kaire, color=spalvos[b], label=pavadinimai[b])
         for i in range(len(plotis)):
-            if plotis[i] > 150:
-                ax.text(kaire[i] + plotis[i] / 2, i, plotis[i], ha="center", va="center", fontsize=9,
+            if plotis[i] > 150: # type: ignore
+                ax.text(kaire[i] + plotis[i] / 2, i, plotis[i], ha="center", va="center", fontsize=9, # type: ignore
                         color="white" if b == "sava" else "black")
-        kaire += plotis
+        kaire += plotis # type: ignore
     ax.set_title(algoritmas)
     ax.set_xlabel("Objektų skaičius")
     ax.set_xlim(0, len(df))

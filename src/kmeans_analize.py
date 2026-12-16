@@ -15,7 +15,7 @@ pd.set_option("display.width", 200)
 pd.set_option("display.max_columns", 30)
 
 K = 3
-N_INIT = 50  # su 10 kai kurios imtys istrigdavo blogesniame minimume
+N_INIT = 50
 ERDVES = ["Originali", "PCA 2D", "PCA 4D", "UMAP 2D", "UMAP 5D"]
 
 df = pd.read_csv("results/A21_cleaned.csv")
@@ -30,7 +30,7 @@ for i in range(len(stulpeliai)):
     if stulpeliai[i] in salinti:
         continue
     for j in range(i + 1, len(stulpeliai)):
-        if kor.iloc[i, j] > 0.9 and stulpeliai[j] not in salinti:
+        if kor.iloc[i, j] > 0.9 and stulpeliai[j] not in salinti: # type: ignore
             salinti.append(stulpeliai[j])
 pozymiai = pozymiai.drop(columns=salinti)
 
@@ -220,7 +220,7 @@ def EksperimentasB2(erdves, atskaita):
 
         ks = [K]
         if k_naujas != K:
-            ks.append(k_naujas)
+            ks.append(k_naujas) # type: ignore
         for k in ks:
             zymes = visos_zymes[k]
             if k == K:

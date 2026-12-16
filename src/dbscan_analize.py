@@ -28,7 +28,7 @@ for i in range(len(stulpeliai)):
     if stulpeliai[i] in salinti:
         continue
     for j in range(i + 1, len(stulpeliai)):
-        if kor.iloc[i, j] > 0.9 and stulpeliai[j] not in salinti:
+        if kor.iloc[i, j] > 0.9 and stulpeliai[j] not in salinti: # type: ignore
             salinti.append(stulpeliai[j])
 pozymiai = pozymiai.drop(columns=salinti)
 
@@ -111,7 +111,7 @@ def EksperimentasA3(X, eps_reiksmes):
                 sil = silhouette_score(X[zymes != -1], zymes[zymes != -1])
             else:
                 sil = np.nan
-            ari = adjusted_rand_score(klases, zymes)
+            ari = adjusted_rand_score(klases, zymes) # type: ignore
             eilutes.append({"min_samples": ms, "daugiklis": d, "eps": eps, "klasteriu_sk": k,
                             "triuksmas": np.mean(zymes == -1), "silhouette": sil, "ARI_klases": ari})
             print(f"min_samples={ms}, eps={eps:.3f} (x{d}): klasterių {k}, "
@@ -159,8 +159,8 @@ def EksperimentasA4(X, eps_reiksmes):
               "CH": calinski_harabasz_score(X[yra], zymes[yra]),
               "DB": davies_bouldin_score(X[yra], zymes[yra])}
     print(eilute)
-    print("ARI su klasėmis:", round(adjusted_rand_score(klases, zymes), 3))
-    print("NMI su klasėmis:", round(normalized_mutual_info_score(klases, zymes), 3))
+    print("ARI su klasėmis:", round(adjusted_rand_score(klases, zymes), 3)) # type: ignore
+    print("NMI su klasėmis:", round(normalized_mutual_info_score(klases, zymes), 3)) # type: ignore
     return zymes, eilute
 
 
@@ -169,7 +169,7 @@ def EksperimentasA5(zymes):
     blogas_area = abs(df["Area"] / (np.pi / 4 * df["EquivDiameter"] ** 2) - 1) > 0.05
     blogas_major = abs(df["MajorAxisLength"] / (df["AspectRation"] * df["MinorAxisLength"]) - 1) > 0.05
     iskraipyta = (blogas_area | blogas_major).values
-    print("Iškraipytų eilučių:", iskraipyta.sum(), "Area", blogas_area.sum(), "Major", blogas_major.sum())
+    print("Iškraipytų eilučių:", iskraipyta.sum(), "Area", blogas_area.sum(), "Major", blogas_major.sum()) # type: ignore
     print(pd.crosstab(zymes, iskraipyta))
 
     profiliai = pozymiai.groupby(zymes).median()
@@ -209,15 +209,15 @@ def EksperimentasB2(erdves, atskaita):
                 if geriausias is None or sil > geriausias["sil"]:
                     geriausias = {"sil": sil, "ms": ms, "d": d, "eps": eps_kelio * d, "zymes": zymes}
 
-        zymes = geriausias["zymes"]
+        zymes = geriausias["zymes"] # type: ignore
         visos_zymes[erdve] = zymes
         yra = zymes != -1
         lentele = pd.crosstab(zymes, atskaita).values
         eil, st = linear_sum_assignment(-lentele)
-        eilute = {"erdve": erdve, "parametrai": f"eps={geriausias['eps']:.3f}, min_samples={geriausias['ms']}",
-                  "min_samples": geriausias["ms"], "daugiklis": geriausias["d"],
+        eilute = {"erdve": erdve, "parametrai": f"eps={geriausias['eps']:.3f}, min_samples={geriausias['ms']}", # type: ignore
+                  "min_samples": geriausias["ms"], "daugiklis": geriausias["d"], # type: ignore
                   "k": len(set(zymes[yra])), "triuksmas": np.mean(~yra),
-                  "silhouette": geriausias["sil"],
+                  "silhouette": geriausias["sil"], # type: ignore
                   "CH": calinski_harabasz_score(Y[yra], zymes[yra]),
                   "DB": davies_bouldin_score(Y[yra], zymes[yra]),
                   "silhouette_orig": silhouette_score(X[yra], zymes[yra]),
@@ -225,8 +225,8 @@ def EksperimentasB2(erdves, atskaita):
                   "NMI": normalized_mutual_info_score(atskaita, zymes),
                   "Jaccard": jaccard(atskaita, zymes),
                   "sutampa_tasku": lentele[eil, st].sum(),
-                  "ARI_klases": adjusted_rand_score(klases, zymes),
-                  "NMI_klases": normalized_mutual_info_score(klases, zymes)}
+                  "ARI_klases": adjusted_rand_score(klases, zymes), # type: ignore
+                  "NMI_klases": normalized_mutual_info_score(klases, zymes)} # type: ignore
         rezultatai.append(eilute)
         print(erdve, eilute["parametrai"], "k =", eilute["k"], f"triukšmas {eilute['triuksmas'] * 100:.1f}%",
               "siluetas", round(eilute["silhouette"], 3), "orig. erdvėje", round(eilute["silhouette_orig"], 3),
@@ -277,9 +277,9 @@ def EksperimentasC1(pozymiai, rezultatai):
             yra = zymes != -1
             k = len(set(zymes[yra]))
             if k >= 2:
-                sil = silhouette_score(Y[yra], zymes[yra])
-                ch = calinski_harabasz_score(Y[yra], zymes[yra])
-                db = davies_bouldin_score(Y[yra], zymes[yra])
+                sil = silhouette_score(Y[yra], zymes[yra]) # type: ignore
+                ch = calinski_harabasz_score(Y[yra], zymes[yra]) # type: ignore
+                db = davies_bouldin_score(Y[yra], zymes[yra]) # type: ignore
             else:
                 sil, ch, db = np.nan, np.nan, np.nan
             vidiniai.append({"erdve": erdve, "seed": seed, "k": k, "triuksmas": np.mean(~yra),
@@ -389,7 +389,7 @@ def EksperimentasF1(pozymiai):
                         yra = zymes != -1
                         if np.mean(~yra) > 0.1 or len(set(zymes[yra])) < 2:
                             continue
-                        sil = silhouette_score(Y[yra], zymes[yra])
+                        sil = silhouette_score(Y[yra], zymes[yra]) # type: ignore
                         if sil > geriausias_sil:
                             geriausias_sil = sil
                             geriausios = zymes
@@ -398,8 +398,8 @@ def EksperimentasF1(pozymiai):
 
                 zymes = geriausios
                 imciu_zymes.append(pd.Series(zymes, index=imtis.index))
-                ari.append(adjusted_rand_score(kl, zymes))
-                nmi.append(normalized_mutual_info_score(kl, zymes))
+                ari.append(adjusted_rand_score(kl, zymes)) # type: ignore
+                nmi.append(normalized_mutual_info_score(kl, zymes)) # type: ignore
                 ks.append(len(set(zymes)) - (-1 in zymes))
                 triuksmai.append(np.mean(zymes == -1))
                 kb = pd.Series(zymes[(kl == "BARBUNYA") & (zymes != -1)]).mode()[0]
