@@ -1,5 +1,5 @@
 # 4 laboratorinis darbas: sprendimų medžio ir kNN klaidų palyginimas
-# Prieš paleidžiant reikia įvykdyti decisiontree-analize.py ir knn_analize.py: naudojami jų rezultatų failai.
+# pirma paleisti decisiontree-analize.py ir knn_analize.py
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -10,26 +10,26 @@ from bendri import gauti_duomenis
 KLASES = ["BARBUNYA", "BOMBAY", "CALI"]
 df, X_mokymas, y_mokymas, X_testas, y_testas, cv = gauti_duomenis()
 
-# 1) abiejų modelių prognozės tiems patiems testavimo objektams (kNN faile - tik klaidos, kitur prognozė teisinga)
+# 1) abiejų modelių prognozės (kNN faile - tik klaidos)
 prognozes = pd.DataFrame({"tikra": y_testas})
 prognozes["medis"] = pd.read_csv("results/palyginimas/medis_prognozes.csv", index_col="ID")["prognoze"]
 prognozes["knn"] = pd.read_csv("results/knn/klaidos.csv", index_col="ID")["prognoze"]
 prognozes["knn"] = prognozes["knn"].fillna(prognozes["tikra"])
 
-# 2) kiek objektų klaidingai klasifikuoja abu metodai, o kiek - tik vienas
+# 2) abiejų metodų ir tik vieno metodo klaidos
 medis_klysta = prognozes["medis"] != prognozes["tikra"]
 knn_klysta = prognozes["knn"] != prognozes["tikra"]
 tik_medis, tik_knn = (medis_klysta & ~knn_klysta).sum(), (~medis_klysta & knn_klysta).sum()
 print(f"\nKlaidos: medis {medis_klysta.sum()}, kNN {knn_klysta.sum()}, abu {(medis_klysta & knn_klysta).sum()}, "
       f"tik medis {tik_medis}, tik kNN {tik_knn}")
 
-# tikslusis McNemar testas: ar skirtumas tarp "tik medis" ir "tik kNN" didesnis nei atsitiktinis
+# McNemar testas
 print(f"McNemar testas: p = {binomtest(int(tik_medis), int(tik_medis + tik_knn)).pvalue:.3f}")
 
 klaidos = prognozes[medis_klysta | knn_klysta].join(X_testas)
 klaidos.to_csv("results/palyginimas/abieju_klaidos.csv")
 
-# 3) eilutės, kurių matmenys geometriškai nesuderinami (kaip 3 laboratoriniame darbe) - ar jos lemia klaidas?
+# 3) eilutės, kurių matmenys geometriškai nesuderinami
 nesuderinama = ((df["Area"] / (np.pi / 4 * df["EquivDiameter"] ** 2) - 1).abs() > 0.05) | (
     (df["MajorAxisLength"] / (df["AspectRation"] * df["MinorAxisLength"]) - 1).abs() > 0.05)
 print(f"Nesuderinamų eilučių: {nesuderinama.sum()}, iš jų testavimo imtyje {nesuderinama[X_testas.index].sum()}, "

@@ -1,5 +1,5 @@
 # 4 laboratorinis darbas: k artimiausių kaimynų (kNN) klasifikatorius (Adomas)
-# Prieš paleidžiant reikia įvykdyti decisiontree-analize.py: jo rezultatai naudojami bendroje palyginimo lentelėje.
+# pirma paleisti decisiontree-analize.py
 import os
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -17,8 +17,7 @@ os.makedirs(APLANKAS + "figs/", exist_ok=True)
 
 
 def geriausi_deriniai(lentele):
-    # "vienos standartinės paklaidos" taisyklė (kaip ir medžiui): paliekami deriniai, kurių macro-F1 vidurkis
-    # ne mažesnis už geriausio vidurkį, atėmus jo standartinę paklaidą SD / sqrt(5)
+    # vienos standartinės paklaidos taisyklė (kaip ir medžiui)
     geriausias = lentele.loc[lentele["macro_F1_vid"].idxmax()]
     return lentele[lentele["macro_F1_vid"] >= geriausias["macro_F1_vid"] - geriausias["macro_F1_SD"] / 5 ** 0.5]
 
@@ -27,11 +26,7 @@ df, X_mokymas, y_mokymas, X_testas, y_testas, cv = gauti_duomenis()
 
 
 # 1 ŽINGSNIS: parametrų parinkimas 5 dalių kryžmine validacija
-# kNN objektui priskiria klasę, už kurią balsuoja k artimiausių mokymo objektų (Euklido atstumas).
-#   n_neighbors (k) - kiek kaimynų balsuoja: mažas k jautrus triukšmui, didelis - suvienodina klasių ribas
-#   weights - ar visų kaimynų balsai lygūs (uniform), ar artimesnių svaresni (distance)
-# Normavimas būtinas: kitaip atstumą nulemtų didžiausių skaičių požymiai (Area, ConvexArea).
-# Mediana ir normavimas kiekvienoje CV iteracijoje išmokstami tik iš jos mokymo dalies.
+# normavimas būtinas, nes kNN remiasi atstumais
 grandine = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), KNeighborsClassifier())
 paieska = GridSearchCV(grandine, {"kneighborsclassifier__n_neighbors": [1, 3, 5, 7, 9, 11, 15, 21, 31, 41, 51, 71, 101],
                                   "kneighborsclassifier__weights": ["uniform", "distance"]},
@@ -46,9 +41,9 @@ lentele.to_csv(APLANKAS + "paieska.csv", index=False)
 print("\nParametrų paieška (CV macro-F1):")
 print(lentele.round(4).to_string(index=False))
 
-# iš beveik vienodai gerų derinių imamas paprasčiausias modelis - su didžiausiu k (glotniausios klasių ribos)
+# iš beveik vienodai gerų derinių imamas didžiausias k
 parinktas = geriausi_deriniai(lentele).sort_values(["k", "macro_F1_vid"], ascending=False).iloc[0]
-pradinis = lentele[(lentele["k"] == 5) & (lentele["weights"] == "uniform")].iloc[0]  # numatytieji sklearn parametrai
+pradinis = lentele[(lentele["k"] == 5) & (lentele["weights"] == "uniform")].iloc[0]  # numatytieji parametrai
 
 fig, ax = plt.subplots(figsize=(7, 4))
 for weights, grupe in lentele.groupby("weights"):
@@ -63,7 +58,7 @@ fig.savefig(APLANKAS + "figs/paieska.png", dpi=150)
 plt.close(fig)
 
 
-# 2 ŽINGSNIS: pradinis ir parinktas modeliai išmokomi visa mokymo imtimi ir įvertinami testavimo imtyje
+# 2 ŽINGSNIS: pradinio ir parinkto modelių įvertinimas testavimo imtyje
 eilutes = []
 for pavadinimas, derinys in [("pradinis", pradinis), ("parinktas", parinktas)]:
     grandine.set_params(kneighborsclassifier__n_neighbors=derinys["k"], kneighborsclassifier__weights=derinys["weights"])
@@ -77,12 +72,12 @@ testavimas.to_csv(APLANKAS + "testavimas.csv", index=False)
 print("\nPradinis ir parinktas kNN (CV ir testavimo imtis):")
 print(testavimas.round(4).to_string(index=False))
 
-# toliau grandine ir prognozes - parinkto modelio (paskutinė ciklo iteracija)
+# toliau naudojamas parinktas modelis
 klases = grandine.classes_
-tikimybes = grandine.predict_proba(X_testas)  # kaimynų balsų už klasę dalis (pagal weights)
+tikimybes = grandine.predict_proba(X_testas)
 
 
-# 3 ŽINGSNIS: kiekvienos klasės rodikliai, ROC ir PR kreivės ("viena prieš likusias"), klaidų matrica
+# 3 ŽINGSNIS: klasių rodikliai, ROC ir PR kreivės, klaidų matrica
 preciziskumas, jautrumas, f1, kiekis = precision_recall_fscore_support(y_testas, prognozes, labels=klases)
 rodikliai = pd.DataFrame({"klase": klases, "preciziskumas": preciziskumas, "jautrumas": jautrumas, "F1": f1,
                           "objektu_sk": kiekis})
@@ -91,7 +86,7 @@ fig, (ax_roc, ax_pr) = plt.subplots(1, 2, figsize=(11, 4.5))
 for i, klase in enumerate(klases):
     fpr, tpr, _ = roc_curve(y_testas == klase, tikimybes[:, i])
     precision, recall, _ = precision_recall_curve(y_testas == klase, tikimybes[:, i])
-    rodikliai.loc[i, ["ROC_AUC", "PR_AUC"]] = auc(fpr, tpr), auc(recall, precision)  # trapecijų metodas
+    rodikliai.loc[i, ["ROC_AUC", "PR_AUC"]] = auc(fpr, tpr), auc(recall, precision)
     ax_roc.plot(fpr, tpr, label=f"{klase} (AUC {auc(fpr, tpr):.3f})")
     ax_pr.plot(recall, precision, label=f"{klase} (AUC {auc(recall, precision):.3f})")
 ax_roc.plot([0, 1], [0, 1], color="grey", linestyle="--", label="atsitiktinis (0.5)")
@@ -116,7 +111,7 @@ fig.savefig(APLANKAS + "figs/klaidu_matrica.png", dpi=150)
 plt.close(fig)
 
 
-# 4 ŽINGSNIS: visi klaidingai klasifikuoti objektai - ID, klasės, kaimynų balsai ir požymiai (tuščias = praleista reikšmė)
+# 4 ŽINGSNIS: klaidingai klasifikuoti objektai
 klaidos = pd.DataFrame(tikimybes, index=X_testas.index, columns=[f"p_{klase}" for klase in klases])
 klaidos.insert(0, "tikra", y_testas)
 klaidos.insert(1, "prognoze", prognozes)
@@ -127,7 +122,7 @@ print(klaidos.head().round(3).T.to_string())
 
 
 # 5 ŽINGSNIS: bendra grupės palyginimo lentelė
-# medžio parinktas derinys randamas ta pačia taisykle kaip decisiontree-analize.py (mažiausias gylis, didžiausias lapas)
+# medžio derinys parenkamas ta pačia taisykle
 medis_cv = geriausi_deriniai(pd.read_csv("results/medis/B2_paieska.csv")).sort_values(
     ["max_depth", "min_samples_leaf", "macro_F1_vid"], ascending=[True, False, False]).iloc[0]
 medis_testas = pd.read_csv("results/medis/C1_testavimas.csv").set_index("modelis").loc["parinktas"]

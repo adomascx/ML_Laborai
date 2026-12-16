@@ -20,23 +20,18 @@ df, X_mokymas, y_mokymas, X_testas, y_testas, cv = gauti_duomenis()
 
 print(f"\nObjektų: {len(df)} | mokymui: {len(X_mokymas)} | testavimui: {len(X_testas)}")
 
-# klasių dažniai visoje aibėje, mokymo ir testavimo imtyse (stratifikavimas turi išlaikyti proporcijas)
+# klasių dažniai visoje aibėje, mokymo ir testavimo imtyse
 for pavadinimas, y in [("Visa aibė", df["class"]), ("Mokymas", y_mokymas), ("Testavimas", y_testas)]:
     dalys = y.value_counts(normalize=True).round(3).to_dict()
     print(f"{pavadinimas}: {y.value_counts().to_dict()} -> {dalys}")
 
-# disbalanso laipsnis (užduoties 5 skaidrė): imb = M / m, mažumos dalis = m / M * 100
+# disbalanso laipsnis
 M, m = df["class"].value_counts().max(), df["class"].value_counts().min()
 print(f"\nDisbalansas imb = {M} / {m} = {M / m:.2f}; mažumos klasė sudaro {m / M * 100:.1f} % daugumos klasės")
 
 
 # 2 ŽINGSNIS: pradinis (numatytųjų parametrų) medis, įvertintas kryžmine validacija
-# Sprendimų medis klausia klausimų apie požymius ("Area <= 120000?") ir taip dalija objektus, kol lapuose
-# lieka vienos klasės objektai. Numatytieji parametrai: medis auga tol, kol visi lapai "švarūs"
-# (max_depth=None, min_samples_leaf=1), skaidymo kriterijus - gini.
-# Normavimas medžiui nereikalingas: jis lygina vieno požymio reikšmę su slenksčiu, masteliai nesvarbūs.
-# Praleistos reikšmės pildomos mediana. make_pipeline užtikrina, kad mediana kiekvienoje CV iteracijoje
-# skaičiuojama TIK tos iteracijos mokymo dalyje (be klasių žymių), o validavimo daliai tik pritaikoma.
+# praleistos reikšmės pildomos mokymo dalies mediana, normavimas medžiui nereikalingas
 MATAI = {"macro_F1": "f1_macro", "balansuotas_tikslumas": "balanced_accuracy", "tikslumas": "accuracy"}
 
 pradinis = make_pipeline(SimpleImputer(strategy="median"), DecisionTreeClassifier(random_state=SEKLA))
@@ -46,7 +41,7 @@ cv_rezultatai = cross_validate(pradinis, X_mokymas, y_mokymas, cv=cv, scoring=MA
 eilutes = []
 for matas in MATAI:
     mokymo = cv_rezultatai[f"train_{matas}"]
-    validavimo = cv_rezultatai[f"test_{matas}"]  # sklearn "test" čia reiškia CV validavimo dalį, ne testavimo imtį
+    validavimo = cv_rezultatai[f"test_{matas}"]  # CV validavimo dalis
     eilutes.append({"matas": matas, "mokymo_vid": mokymo.mean(), "validavimo_vid": validavimo.mean(),
                     "validavimo_SD": validavimo.std(), "validavimo_min": validavimo.min()})
 pradinio_lentele = pd.DataFrame(eilutes)
@@ -54,19 +49,13 @@ pradinio_lentele.to_csv("results/medis/B1_pradinis_cv.csv", index=False)
 print("\nPradinis medis, 5 dalių CV (mokymo imtyje):")
 print(pradinio_lentele.round(3).to_string(index=False))
 
-# medžio dydis: kiek gylio ir lapų užauga be apribojimų (kiekvienoje CV iteracijoje)
-gyliai = [int(modelis[-1].get_depth()) for modelis in cv_rezultatai["estimator"]]  # [-1] - paskutinis grandinės žingsnis, medis
+# medžio dydis kiekvienoje CV iteracijoje
+gyliai = [int(modelis[-1].get_depth()) for modelis in cv_rezultatai["estimator"]]
 lapai = [int(modelis[-1].get_n_leaves()) for modelis in cv_rezultatai["estimator"]]
 print(f"Medžio gylis: {gyliai}, lapų skaičius: {lapai}")
 
 
 # 3 ŽINGSNIS: parametrų parinkimas kryžmine validacija (GridSearchCV)
-# Tiriami parametrai, kurie riboja medžio augimą (prieš persimokymą):
-#   max_depth - didžiausias klausimų skaičius nuo šaknies iki lapo (None - neribojama)
-#   min_samples_leaf - mažiausias objektų skaičius lape (didesnis -> medis nepritaiko taisyklės vos keliems objektams)
-#   criterion - kaip matuojamas lapo "nešvarumas": gini arba entropija (informacijos kiekis)
-# Kiekvienam deriniui atliekama visa 5 dalių CV su TOMIS PAČIOMIS dalimis (cv), o kiekvienoje iteracijoje
-# GridSearchCV sukuria naują neišmokytą grandinės kopiją (mediana + medis).
 PAIESKA = {"decisiontreeclassifier__max_depth": [2, 3, 4, 5, 6, 8, 10, 12, None],
            "decisiontreeclassifier__min_samples_leaf": [1, 2, 5, 10, 20, 40],
            "decisiontreeclassifier__criterion": ["gini", "entropy"]}
@@ -88,10 +77,7 @@ paieskos_lentele.to_csv("results/medis/B2_paieska.csv", index=False)  # visi 108
 print(f"\nIštirta derinių: {len(paieskos_lentele)}. Geriausi 10 pagal macro-F1:")
 print(paieskos_lentele.head(10).round(3).to_string(index=False))
 
-# Pasirinkimas įvertinant kintamumą - "vienos standartinės paklaidos" taisyklė (Breiman ir kt., CART, 1984):
-# riba = geriausio derinio vidurkis - jo standartinė paklaida (SE = SD / sqrt(dalių sk.)).
-# Deriniai virš ribos nuo geriausio skiriasi mažiau nei CV paklaida, todėl iš jų imamas paprasčiausias medis
-# (mažiausias gylis, tada didžiausias min_samples_leaf) - jis mažiau persimoko ir lengviau interpretuojamas.
+# vienos standartinės paklaidos taisyklė: iš beveik vienodai gerų derinių imamas paprasčiausias medis
 geriausias = paieskos_lentele.iloc[0]
 riba = geriausias["macro_F1_vid"] - geriausias["macro_F1_SD"] / cv.get_n_splits() ** 0.5
 kandidatai = paieskos_lentele[paieskos_lentele["macro_F1_vid"] >= riba].copy()
@@ -122,9 +108,6 @@ plt.close(fig)
 
 
 # 4 ŽINGSNIS: galutinis modelis ir jo įvertinimas testavimo imtyje
-# Parinkus parametrus, visa grandinė (mediana + medis) iš naujo išmokoma su VISA mokymo imtimi
-# (mediana perskaičiuojama iš visų 2779 mokymo objektų), o tada vieną kartą įvertinama testavimo imtyje.
-# Testavimo imtis iki šiol nebuvo naudota. Pradinis medis įvertinamas taip pat - tik palyginimui, ne pasirinkimui.
 KLASES = ["BARBUNYA", "BOMBAY", "CALI"]
 galutinis = clone(pradinis).set_params(
     decisiontreeclassifier__max_depth=None if pasirinktas["max_depth"] == "None" else int(pasirinktas["max_depth"]),
@@ -173,13 +156,6 @@ plt.close(fig)
 
 
 # 5 ŽINGSNIS: ROC ir PR kreivės testavimo imtyje, ROC-AUC ir PR-AUC
-# Medis kiekvienam objektui grąžina klasių tikimybes: lapo, į kurį patenka objektas, klasių dalis mokymo imtyje.
-# Daugiaklasiu atveju kiekviena klasė vertinama "viena prieš likusias": ta klasė - teigiama, kitos dvi - neigiamos.
-# Keičiant slenkstį nuo 1 iki 0 gaunami taškai:
-#   ROC: (FPR, TPR) - klaidingų aliarmų dalis prieš jautrumą; AUC 0.5 - atsitiktinis spėjimas, 1 - tobulas
-#   PR: (jautrumas, preciziškumas) - jautresnė retai klasei, nes nenaudoja teisingai atmestų neigiamų objektų
-# Abu plotai skaičiuojami trapecijų metodu (auc). Medis turi mažai skirtingų tikimybių (tiek, kiek lapų),
-# todėl kreivės laiptuotos, o ne glotnios.
 kreiviu_rodikliai = []
 fig, (ax_roc, ax_pr) = plt.subplots(1, 2, figsize=(11, 4.5))
 for pavadinimas, modelis in modeliai.items():
@@ -215,13 +191,6 @@ print(kreiviu_rodikliai.round(3).to_string(index=False))
 
 
 # 6 ŽINGSNIS: klaidų analizė - klaidingai klasifikuoti testavimo objektai
-# Kiekvienam klaidingam objektui apskaičiuojama:
-#   - tikimybė, kurią medis skyrė prognozuotai ir tikrajai klasei (kiek medis buvo "tikras" klysdamas)
-#   - atstumas iki tikrosios ir prognozuotos klasės centro mokymo imtyje (standartizuotais požymiais, kad
-#     dideli Area skaičiai neužgožtų kitų). Jei objektas arčiau prognozuotos klasės - jis tikrai panašus į ją,
-#     t. y. klasės persidengia ir klaida neišvengiama bet kuriam modeliui
-#   - ar objektas turėjo praleistų reikšmių (pildytų mediana)
-#   - sprendimo kelias: kokius klausimus medis uždavė ir į kurią pusę objektas nukrypo
 medis = galutinis[-1]
 X_testas_pildytas = pd.DataFrame(galutinis[0].transform(X_testas), index=X_testas.index, columns=X_testas.columns)
 tikimybes = pd.DataFrame(galutinis.predict_proba(X_testas), index=X_testas.index, columns=medis.classes_)
@@ -305,12 +274,6 @@ plt.close(fig)
 
 
 # 7 ŽINGSNIS: medžio interpretacija - požymių svarba ir medžio struktūra
-# Dvi požymių svarbos rūšys:
-#   - priemaišų (Gini) mažinimo svarba: kiek kiekvienas požymis iš viso sumažino mazgų priemaišą mokant medį.
-#     Apskaičiuojama iš mokymo imties; koreliuotų požymių atveju medis pasirenka vieną, kiti gauna ~0
-#   - permutacinė svarba: testavimo imtyje vieno požymio reikšmės atsitiktinai sumaišomos (ryšys su klase
-#     sugriaunamas) ir žiūrima, kiek nukrenta macro-F1. Kartojama 30 kartų, pateikiamas vidurkis ± SN.
-#     Matuoja, kiek modelis TIKRAI remiasi požymiu naujuose duomenyse
 gini_svarba = pd.Series(medis.feature_importances_, index=X_testas.columns)
 permutacija = permutation_importance(galutinis, X_testas, y_testas, scoring="f1_macro",
                                      n_repeats=30, random_state=SEKLA)
@@ -336,8 +299,7 @@ fig.tight_layout()
 fig.savefig("results/medis/figs/C4_pozymiu_svarba.png", dpi=150)
 plt.close(fig)
 
-# medžio struktūra: visas medis (gylis 6, 31 lapas) į skaidrę netelpa, todėl piešiami 3 viršutiniai lygiai.
-# Pilnas medis įrašomas tekstu
+# visas medis netelpa, todėl piešiami 3 viršutiniai lygiai
 fig, ax = plt.subplots(figsize=(11, 6))
 plot_tree(medis, max_depth=2, feature_names=list(X_testas.columns), class_names=list(medis.classes_),
           filled=True, impurity=False, proportion=True, rounded=True, fontsize=12, ax=ax)
@@ -349,11 +311,7 @@ with open("results/medis/C4_medis.txt", "w", encoding="utf-8") as f:
     f.write(export_text(medis, feature_names=list(X_testas.columns), show_weights=True))
 
 
-# 8 ŽINGSNIS: suvestinė grupės palyginimui (užduoties 11 skaidrės lentelė)
-# Bendrame aplanke kiekvienas narys įrašo savo metodo eilutes tuo pačiu formatu:
-#   metodas | nustatymai | parametrai | CV vid. ± SD (macro-F1, balansuotas tikslumas) | testavimo rodikliai
-# Taip pat įrašomos testavimo prognozės pagal ID - pagal jas grupė gali palyginti, kuriuos objektus
-# klaidingai klasifikuoja abu metodai, o kuriuos - tik vienas.
+# 8 ŽINGSNIS: suvestinė grupės palyginimui
 os.makedirs("results/palyginimas/", exist_ok=True)
 pradinio_cv = pradinio_lentele.set_index("matas")
 testo = bendri_rodikliai.set_index("modelis")
@@ -377,7 +335,7 @@ suvestine = pd.DataFrame([
      "test_tikslumas": testo.loc["parinktas", "tikslumas"]}])
 suvestine.to_csv("results/palyginimas/medis_suvestine.csv", index=False)
 
-# kiekvienos klasės rodikliai ir AUC - atskira lentelė (užduotis prašo klasių rodiklius pateikti atskirai)
+# kiekvienos klasės rodikliai ir AUC
 klasiu_suvestine = klasiu_rodikliai.merge(
     kreiviu_rodikliai[kreiviu_rodikliai["modelis"] == "parinktas"][["klase", "ROC_AUC", "PR_AUC"]], on="klase")
 klasiu_suvestine.insert(0, "metodas", "Sprendimų medis")
