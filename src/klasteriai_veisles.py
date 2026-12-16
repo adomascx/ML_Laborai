@@ -10,7 +10,7 @@ from sklearn.neighbors import NearestNeighbors
 aplankas = "results/klasteriai_veisles/"
 os.makedirs(aplankas, exist_ok=True)
 
-df = pd.read_csv("results/A21_cleaned.csv")
+df = pd.read_csv("A21_cleaned.csv")
 veisles = df["class"].values
 VEISLES = ["BARBUNYA", "BOMBAY", "CALI"]
 erdves = dict(np.load("results/dbscan/erdves.npz"))

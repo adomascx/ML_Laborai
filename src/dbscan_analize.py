@@ -17,7 +17,7 @@ MIN_SAMPLES = [4, 8, 16]
 DAUGIKLIAI = [0.5, 0.75, 1.0, 1.25, 1.5]
 ERDVES = ["Originali", "PCA 2D", "PCA 4D", "UMAP 2D", "UMAP 5D"]
 
-df = pd.read_csv("results/A21_cleaned.csv")
+df = pd.read_csv("A21_cleaned.csv")
 klases = df["class"].values
 pozymiai = df.drop(columns=["class", "change_log"])
 

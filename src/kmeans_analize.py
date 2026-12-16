@@ -18,7 +18,7 @@ K = 3
 N_INIT = 50
 ERDVES = ["Originali", "PCA 2D", "PCA 4D", "UMAP 2D", "UMAP 5D"]
 
-df = pd.read_csv("results/A21_cleaned.csv")
+df = pd.read_csv("A21_cleaned.csv")
 klases = df["class"].values
 pozymiai = df.drop(columns=["class", "change_log"])
 
