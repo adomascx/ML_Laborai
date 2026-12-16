@@ -30,6 +30,7 @@ Reikia Python 3.14+ ir [uv](https://docs.astral.sh/uv/). Komandos vykdomos iš p
 uv sync
 uv run src/decisiontree-analize.py
 uv run src/knn_analize.py
+uv run src/palyginimas.py
 ```
 
 Pradiniai duomenys yra `A21.csv`, rezultatai saugomi `results/` aplanke.
@@ -42,7 +43,7 @@ Abu metodai turi būti vertinami vienodai, kitaip jų rezultatų palyginti negal
 - **Dalijimas:** stratifikuotai 80 % mokymui ir 20 % galutiniam testavimui; mokymo imtyje – 5 dalių stratifikuota kryžminė validacija (CV). Abu nariai naudoja tuos pačius imčių indeksus ir CV dalis.
 - **Apdorojimas:** praleistų reikšmių pildymas ir normavimas išmokstami tik mokymo dalyje (kiekvienoje CV iteracijoje iš naujo). Klasių žymės pildymui nenaudojamos. Normavimas svarbus kNN, medžiui paprastai nebūtinas.
 - **Parametrai:** pradiniai nustatymai lyginami su parinktais per CV (vidurkis ± SD). Testavimo imtis parametrams parinkti nenaudojama.
-- **Pagrindinė metrika:** pasirenkama iš anksto, bendra abiem metodams. *(dar nepasirinkta)*
+- **Pagrindinė metrika:** macro-F1 – pasirinkta iš anksto, bendra abiem metodams, nes visos veislės laikomos vienodai svarbiomis.
 - **Privalomi matai:** bendras tikslumas, macro-F1, balansuotas tikslumas, kiekvienos klasės preciziškumas, jautrumas, F1 ir objektų skaičius, ROC ir PR kreivės su ROC-AUC ir PR-AUC (trapecijų metodu).
 - **Klaidų analizė:** klaidų matricos ir bent 5 klaidingai klasifikuotų objektų pavyzdžiai (ID, požymiai, galimos priežastys).
 
