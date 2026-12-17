@@ -12,6 +12,7 @@ uv-cache/
 
 # Generated outputs
 results/*
+!results/padalijimas/
 
 # various planning docs
 docs/

@@ -33,7 +33,7 @@ uv run src/knn_analize.py
 uv run src/palyginimas.py
 ```
 
-Pradiniai duomenys yra `A21.csv`, rezultatai saugomi `results/` aplanke.
+Pradiniai duomenys yra `A21.csv`, rezultatai saugomi `results/` aplanke. Mokymo ir testavimo imčių indeksai – `results/padalijimas/` aplanke.
 
 ## Bendri palyginimo reikalavimai
 
