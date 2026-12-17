@@ -3,7 +3,7 @@
 import os
 import pandas as pd
 import matplotlib.pyplot as plt
-from sklearn.impute import KNNImputer
+from sklearn.impute import SimpleImputer
 from sklearn.metrics import (ConfusionMatrixDisplay, accuracy_score, auc, balanced_accuracy_score, f1_score,
                              precision_recall_curve, precision_recall_fscore_support, roc_curve)
 from sklearn.model_selection import GridSearchCV
@@ -26,11 +26,11 @@ df, X_mokymas, y_mokymas, X_testas, y_testas, cv = gauti_duomenis()
 
 
 # 1 ŽINGSNIS: parametrų parinkimas 5 dalių kryžmine validacija
-# normavimas būtinas, nes kNN remiasi atstumais (normuojama prieš pildymą, kad kaimynai būtų randami teisingai)
-grandine = make_pipeline(StandardScaler(), KNNImputer(), KNeighborsClassifier())
+# normavimas būtinas, nes kNN remiasi atstumais
+grandine = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), KNeighborsClassifier())
 paieska = GridSearchCV(grandine, {"kneighborsclassifier__n_neighbors": [1, 3, 5, 7, 9, 11, 15, 21, 31, 41, 51, 71, 101],
                                   "kneighborsclassifier__weights": ["uniform", "distance"]},
-                       cv=cv, scoring="f1_macro", refit=False, n_jobs=-1)
+                       cv=cv, scoring="f1_macro", refit=False)
 paieska.fit(X_mokymas, y_mokymas)
 
 r = paieska.cv_results_

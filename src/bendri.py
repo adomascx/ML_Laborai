@@ -46,8 +46,8 @@ def sutvarkyti_duomenis():
     # Compactness negali būti > 1
     df.loc[df["Compactness"] > 1, "Compactness"] = np.nan
 
-    # likusios tuščios reikšmės vėliau pildomos pagal artimiausius kaimynus
-    print("Liko tuščių reikšmių (bus užpildytos pagal artimiausius mokymo dalies kaimynus):")
+    # likusios tuščios reikšmės vėliau pildomos mediana
+    print("Liko tuščių reikšmių (bus užpildytos mokymo dalies mediana):")
     print(df[POZYMIAI].isna().sum()[lambda s: s > 0].to_string())
     return df
 

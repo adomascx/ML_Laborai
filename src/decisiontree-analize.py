@@ -2,7 +2,7 @@
 import os
 import pandas as pd
 from sklearn.pipeline import make_pipeline
-from sklearn.impute import KNNImputer
+from sklearn.impute import SimpleImputer
 from sklearn.tree import DecisionTreeClassifier, plot_tree, export_text
 from sklearn.inspection import permutation_importance
 from sklearn.model_selection import cross_validate, GridSearchCV
@@ -31,12 +31,12 @@ print(f"\nDisbalansas imb = {M} / {m} = {M / m:.2f}; mažumos klasė sudaro {m /
 
 
 # 2 ŽINGSNIS: pradinis (numatytųjų parametrų) medis, įvertintas kryžmine validacija
-# praleistos reikšmės pildomos pagal 5 artimiausius mokymo dalies kaimynus, normavimas medžiui nereikalingas
+# praleistos reikšmės pildomos mokymo dalies mediana, normavimas medžiui nereikalingas
 MATAI = {"macro_F1": "f1_macro", "balansuotas_tikslumas": "balanced_accuracy", "tikslumas": "accuracy"}
 
-pradinis = make_pipeline(KNNImputer(), DecisionTreeClassifier(random_state=SEKLA))
+pradinis = make_pipeline(SimpleImputer(strategy="median"), DecisionTreeClassifier(random_state=SEKLA))
 cv_rezultatai = cross_validate(pradinis, X_mokymas, y_mokymas, cv=cv, scoring=MATAI,
-                               return_train_score=True, return_estimator=True, n_jobs=-1)
+                               return_train_score=True, return_estimator=True)
 
 eilutes = []
 for matas in MATAI:
@@ -60,7 +60,7 @@ PAIESKA = {"decisiontreeclassifier__max_depth": [2, 3, 4, 5, 6, 8, 10, 12, None]
            "decisiontreeclassifier__min_samples_leaf": [1, 2, 5, 10, 20, 40],
            "decisiontreeclassifier__criterion": ["gini", "entropy"]}
 
-paieska = GridSearchCV(pradinis, PAIESKA, cv=cv, scoring=MATAI, refit=False, return_train_score=True, n_jobs=-1)
+paieska = GridSearchCV(pradinis, PAIESKA, cv=cv, scoring=MATAI, refit=False, return_train_score=True)
 paieska.fit(X_mokymas, y_mokymas)
 
 r = pd.DataFrame(paieska.cv_results_)
@@ -195,7 +195,7 @@ medis = galutinis[-1]
 X_testas_pildytas = pd.DataFrame(galutinis[0].transform(X_testas), index=X_testas.index, columns=X_testas.columns)
 tikimybes = pd.DataFrame(galutinis.predict_proba(X_testas), index=X_testas.index, columns=medis.classes_)
 
-# klasių centrai ir sklaida mokymo imtyje (pildyta tuo pačiu būdu)
+# klasių centrai ir sklaida mokymo imtyje (pildyta ta pačia mediana)
 X_mokymas_pildytas = pd.DataFrame(galutinis[0].transform(X_mokymas), index=X_mokymas.index, columns=X_mokymas.columns)
 vidurkis, sklaida = X_mokymas_pildytas.mean(), X_mokymas_pildytas.std()
 centrai = ((X_mokymas_pildytas - vidurkis) / sklaida).groupby(y_mokymas).mean()
@@ -276,7 +276,7 @@ plt.close(fig)
 # 7 ŽINGSNIS: medžio interpretacija - požymių svarba ir medžio struktūra
 gini_svarba = pd.Series(medis.feature_importances_, index=X_testas.columns)
 permutacija = permutation_importance(galutinis, X_testas, y_testas, scoring="f1_macro",
-                                     n_repeats=30, random_state=SEKLA, n_jobs=-1)
+                                     n_repeats=30, random_state=SEKLA)
 svarba = pd.DataFrame({"gini_svarba": gini_svarba,
                        "permutacine_svarba": permutacija.importances_mean,
                        "permutacine_SN": permutacija.importances_std}).sort_values("gini_svarba", ascending=False)
