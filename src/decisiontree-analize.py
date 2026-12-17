@@ -80,6 +80,7 @@ print(paieskos_lentele.head(10).round(3).to_string(index=False))
 # vienos standartinės paklaidos taisyklė: iš beveik vienodai gerų derinių imamas paprasčiausias medis
 geriausias = paieskos_lentele.iloc[0]
 riba = geriausias["macro_F1_vid"] - geriausias["macro_F1_SD"] / cv.get_n_splits() ** 0.5
+#      0,9611                     - 0,0078                    / √5               = 0,958
 kandidatai = paieskos_lentele[paieskos_lentele["macro_F1_vid"] >= riba].copy()
 kandidatai["gylis"] = kandidatai["max_depth"].replace("None", "99").astype(int)  # None = neribotas, rikiuojamas paskutinis
 pasirinktas = kandidatai.sort_values(["gylis", "min_samples_leaf", "macro_F1_vid"],
